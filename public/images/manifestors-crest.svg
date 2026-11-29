@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 700" role="img" aria-labelledby="title desc">
+<title id="title">Manifestors School crest</title>
+<desc id="desc">Flat purple, green and white school shield with an open book, graduation cap, MS initials and Total Excellence ribbon.</desc>
+<defs>
+  <clipPath id="shieldClip"><path d="M72 55 Q178 112 320 28 Q462 112 568 55 L548 365 Q530 510 320 590 Q110 510 92 365 Z"/></clipPath>
+</defs>
+<!-- flat outer shield -->
+<path d="M52 42 Q174 105 320 12 Q466 105 588 42 L566 372 Q546 532 320 612 Q94 532 74 372 Z" fill="#4b1478" stroke="#241039" stroke-width="10" stroke-linejoin="round"/>
+<path d="M70 55 Q180 112 320 29 Q460 112 570 55 L550 366 Q532 513 320 588 Q108 513 90 366 Z" fill="#fff" stroke="#fff" stroke-width="7"/>
+<g clip-path="url(#shieldClip)">
+  <rect x="84" y="44" width="236" height="274" fill="#159b27"/>
+  <rect x="320" y="44" width="236" height="274" fill="#7415a8"/>
+  <rect x="84" y="318" width="236" height="274" fill="#7415a8"/>
+  <rect x="320" y="318" width="236" height="274" fill="#159b27"/>
+  <path d="M320 35 V595 M80 318 H560" stroke="#fff" stroke-width="13"/>
+</g>
+<path d="M72 55 Q178 112 320 28 Q462 112 568 55 L548 365 Q530 510 320 590 Q110 510 92 365 Z" fill="none" stroke="#3b0d60" stroke-width="8"/>
+<!-- book -->
+<g fill="#fff" stroke="#25202b" stroke-width="8" stroke-linejoin="round">
+ <path d="M125 174 Q177 145 224 171 L224 258 Q174 234 125 259 Z"/>
+ <path d="M224 171 Q271 145 315 174 L315 259 Q268 234 224 258 Z"/>
+ <path d="M224 171 V260"/>
+</g>
+<g stroke="#4d4652" stroke-width="5" stroke-linecap="round">
+ <path d="M143 190 Q178 177 207 191 M143 208 Q178 195 207 209 M143 226 Q178 213 207 227 M241 191 Q273 177 296 190 M241 209 Q273 195 296 208 M241 227 Q273 213 296 226"/>
+</g>
+<!-- graduation cap -->
+<g fill="#fff" stroke="#28222f" stroke-width="8" stroke-linejoin="round">
+ <path d="M352 190 L438 150 L526 190 L438 229 Z"/>
+ <path d="M386 211 V249 Q438 280 490 249 V211 L438 234 Z"/>
+</g>
+<path d="M519 192 V251" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+<circle cx="519" cy="255" r="8" fill="#fff"/>
+<!-- initials -->
+<g fill="#fff" stroke="#30233b" stroke-width="2" paint-order="stroke" font-family="Georgia,serif" font-size="150" font-weight="bold" text-anchor="middle">
+ <text x="201" y="470">M</text><text x="440" y="470">S</text>
+</g>
+<!-- ribbon behind main band -->
+<path d="M78 548 L25 520 L42 610 L115 592 M562 548 L615 520 L598 610 L525 592" fill="#fff" stroke="#4b1478" stroke-width="10" stroke-linejoin="round"/>
+<path d="M92 548 Q320 622 548 548 L574 635 Q320 704 66 635 Z" fill="#fff" stroke="#4b1478" stroke-width="12" stroke-linejoin="round"/>
+<path d="M105 558 Q320 625 535 558" fill="none" stroke="#159b27" stroke-width="9"/>
+<text x="320" y="634" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="900" letter-spacing="2" fill="#35104f">TOTAL EXCELLENCE</text>
+</svg>
