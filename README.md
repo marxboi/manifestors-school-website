@@ -37,7 +37,7 @@ The board appears to say “royal and excellent attention”; that wording is tr
 
 ## Phase 2 — Administrator dashboard
 
-- Visit `/admin` to preview the responsive school administrator dashboard.
+- Use the **Admin** button in the homepage navigation, or visit `/admin/login`, to sign in. After signing in, you are redirected to the `/admin` dashboard.
 - Dashboard figures, activities and student profiles are fictional demonstration data.
 - Search in the sample student directory works in the browser.
 - Quick actions are placeholders and do not save data yet.

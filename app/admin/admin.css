@@ -845,3 +845,44 @@
     justify-content: center;
   }
 }
+
+/* Functional section navigation */
+.admin-nav-group .admin-nav-link {
+  width: 100%;
+  height: 41px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #c9bfd2;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  margin: 3px 0;
+}
+.admin-nav-group .admin-nav-link:hover { background: #ffffff10; color: #fff; }
+.admin-nav-group .admin-nav-link.active {
+  background: #70428e;
+  color: #fff;
+  box-shadow: 0 5px 15px #120b1b44;
+}
+.admin-nav-group .admin-nav-link i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: #c6f06b; margin-left: auto;
+}
+.module-landing { min-height: calc(100vh - 110px); }
+.module-title-row { display: flex; align-items: center; gap: 14px; margin: 8px 0 25px; }
+.module-title-row h1 { margin: 0 0 6px; color: #252238; font-size: 27px; }
+.module-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; color: #70428e; background: #f0e8f7; }
+.module-task-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+.module-task-card { background: #fff; border: 1px solid #e9e5ef; border-radius: 10px; padding: 20px; min-height: 150px; }
+.module-task-card > span { width: 32px; height: 32px; display: grid; place-items: center; color: #70428e; background: #f0e8f7; border-radius: 8px; }
+.module-task-card h2 { margin: 15px 0 7px; font-size: 14px; color: #28223a; }
+.module-task-card p { margin: 0; color: #82798e; font-size: 12px; line-height: 1.6; }
+.module-back-button { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; padding: 10px 14px; border: 1px solid #ded6e8; border-radius: 7px; background: #fff; color: #624078; font-size: 12px; cursor: pointer; }
+.module-back-button:hover { background: #f5f0f8; }
+@media (max-width: 760px) { .module-task-grid { grid-template-columns: 1fr; } .module-title-row h1 { font-size: 22px; } }

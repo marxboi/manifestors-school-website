@@ -39,6 +39,9 @@ export default function Header() {
             <a href="#contact" onClick={close}>
               Contact
             </a>
+            <a className="nav-admin" href="/admin/login" onClick={close}>
+              Admin
+            </a>
             <button
               className="nav-login"
               onClick={() => {

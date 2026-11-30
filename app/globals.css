@@ -116,6 +116,15 @@ button {
 .nav-links > a:hover {
   color: var(--purple);
 }
+.nav-admin {
+  border: 1px solid var(--purple);
+  color: var(--purple);
+  padding: 12px 16px;
+  border-radius: 5px;
+}
+.nav-links > .nav-admin:hover {
+  background: var(--purple-light);
+}
 .nav-login {
   border: 0;
   background: var(--purple);
@@ -780,6 +789,11 @@ h2 em {
   .nav-links > a {
     padding: 13px 0;
     border-bottom: 1px solid #f0eaf3;
+  }
+  .nav-links > .nav-admin {
+    margin-top: 15px;
+    padding: 13px 17px;
+    text-align: center;
   }
   .nav-login {
     margin-top: 15px;
