@@ -1,5 +1,5 @@
 import AdminLoginForm from "@/components/auth/admin-login-form";
-// @ts-expect-error TypeScript has no declaration for this stylesheet import.
+// @ts-expect-error CSS imports are handled by the framework bundler.
 import "./login.css";
 
 export default function AdminLoginPage() {

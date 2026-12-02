@@ -1,6 +1,6 @@
 "use client";
 
-// @ts-expect-error CSS side-effect imports are handled by the framework.
+// @ts-ignore - Next.js handles this CSS import during build
 import "./admin.css";
 
 import { useEffect, useMemo, useState } from "react";
@@ -31,6 +31,10 @@ import {
   UserRound,
   Users,
   Wallet,
+  UserPlus,
+  Pencil,
+  Trash2,
+  Save,
   X,
 } from "lucide-react";
 
@@ -279,6 +283,440 @@ function StatCard({ label, value, change, Icon, tone, down = false }: any) {
         <span> vs last term</span>
       </div>
     </article>
+  );
+}
+
+type StudentRecord = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  admissionNumber: string;
+  className: string;
+  status: "Active" | "Inactive";
+};
+
+const initialStudentRecords: StudentRecord[] = [
+  {
+    id: "demo-1",
+    firstName: "Amara",
+    lastName: "Johnson",
+    admissionNumber: "MFS/2026/001",
+    className: "Basic 2",
+    status: "Active",
+  },
+  {
+    id: "demo-2",
+    firstName: "Daniel",
+    lastName: "Okafor",
+    admissionNumber: "MFS/2026/002",
+    className: "Nursery 3",
+    status: "Active",
+  },
+  {
+    id: "demo-3",
+    firstName: "Zara",
+    lastName: "Ibrahim",
+    admissionNumber: "MFS/2026/003",
+    className: "Basic 5",
+    status: "Inactive",
+  },
+  {
+    id: "demo-4",
+    firstName: "Michael",
+    lastName: "Adeyemi",
+    admissionNumber: "MFS/2026/004",
+    className: "College 1",
+    status: "Active",
+  },
+  {
+    id: "demo-5",
+    firstName: "Chidinma",
+    lastName: "Eze",
+    admissionNumber: "MFS/2026/005",
+    className: "Kindergarten 2",
+    status: "Active",
+  },
+];
+
+function StudentsModule({ onBack }: { onBack: () => void }) {
+  const [students, setStudents] = useState<StudentRecord[]>(
+    initialStudentRecords,
+  );
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    firstName: "",
+    lastName: "",
+    admissionNumber: "",
+    className: "",
+    status: "Active" as "Active" | "Inactive",
+  });
+  const [message, setMessage] = useState("");
+
+  const filtered = students.filter((student) => {
+    const matchesSearch =
+      `${student.firstName} ${student.lastName} ${student.admissionNumber} ${student.className}`
+        .toLowerCase()
+        .includes(search.toLowerCase());
+    return (
+      matchesSearch &&
+      (statusFilter === "All" || student.status === statusFilter)
+    );
+  });
+
+  const openNew = () => {
+    setEditingId(null);
+    setForm({
+      firstName: "",
+      lastName: "",
+      admissionNumber: "",
+      className: "",
+      status: "Active",
+    });
+    setShowForm(true);
+    setMessage("");
+  };
+
+  const openEdit = (student: StudentRecord) => {
+    setEditingId(student.id);
+    setForm({
+      firstName: student.firstName,
+      lastName: student.lastName,
+      admissionNumber: student.admissionNumber,
+      className: student.className,
+      status: student.status,
+    });
+    setShowForm(true);
+    setMessage("");
+  };
+
+  const saveStudent = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const duplicate = students.some(
+      (student) =>
+        student.admissionNumber.toLowerCase() ===
+          form.admissionNumber.trim().toLowerCase() && student.id !== editingId,
+    );
+    if (duplicate) {
+      setMessage("That admission number is already used in this demo list.");
+      return;
+    }
+    if (editingId) {
+      setStudents((current) =>
+        current.map((student) =>
+          student.id === editingId
+            ? {
+                ...student,
+                ...form,
+                admissionNumber: form.admissionNumber.trim(),
+              }
+            : student,
+        ),
+      );
+    } else {
+      setStudents((current) => [
+        {
+          ...form,
+          admissionNumber: form.admissionNumber.trim(),
+          id: `demo-${Date.now()}`,
+        },
+        ...current,
+      ]);
+    }
+    setShowForm(false);
+    setMessage("");
+  };
+
+  const deleteStudent = (student: StudentRecord) => {
+    if (
+      window.confirm(
+        `Remove ${student.firstName} ${student.lastName} from this temporary demo list?`,
+      )
+    ) {
+      setStudents((current) =>
+        current.filter((item) => item.id !== student.id),
+      );
+    }
+  };
+
+  const exportCsv = () => {
+    const rows = [
+      ["First name", "Last name", "Admission number", "Class", "Status"],
+      ...filtered.map((student) => [
+        student.firstName,
+        student.lastName,
+        student.admissionNumber,
+        student.className,
+        student.status,
+      ]),
+    ];
+    const csv = rows
+      .map((row) =>
+        row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","),
+      )
+      .join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "manifestors-demo-students.csv";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <section className="students-module">
+      <div className="students-heading">
+        <div>
+          <p className="admin-kicker">SCHOOL MANAGEMENT WORKSPACE</p>
+          <h1>Student management</h1>
+          <p className="admin-subtitle">
+            Register, find and maintain student admission records.
+          </p>
+        </div>
+        <button className="admin-primary-button" onClick={openNew}>
+          <UserPlus size={17} /> Register student
+        </button>
+      </div>
+
+      <div className="demo-alert">
+        <AlertCircle size={17} />
+        <span>
+          <b>Demo mode only.</b> Changes on this page are held in browser memory
+          and are not saved to Supabase. Refreshing the page restores the sample
+          records. Do not enter real children's personal information yet.
+        </span>
+      </div>
+
+      <div className="student-summary-cards">
+        <article>
+          <span>Total shown</span>
+          <b>{students.length}</b>
+        </article>
+        <article>
+          <span>Active</span>
+          <b>{students.filter((item) => item.status === "Active").length}</b>
+        </article>
+        <article>
+          <span>Inactive</span>
+          <b>{students.filter((item) => item.status === "Inactive").length}</b>
+        </article>
+      </div>
+
+      <div className="admin-panel students-directory-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Student directory</h2>
+            <p>
+              {filtered.length} matching demo record
+              {filtered.length === 1 ? "" : "s"}
+            </p>
+          </div>
+          <button className="export-button" onClick={exportCsv}>
+            <Download size={15} /> Export CSV
+          </button>
+        </div>
+        <div className="table-tools">
+          <label className="search-field">
+            <Search size={16} />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search name, admission number or class..."
+            />
+          </label>
+          <label className="student-filter-label">
+            <Filter size={15} />
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+            >
+              <option>All</option>
+              <option>Active</option>
+              <option>Inactive</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="student-table-wrap">
+          <table className="student-table">
+            <thead>
+              <tr>
+                <th>STUDENT</th>
+                <th>ADMISSION NO.</th>
+                <th>CLASS</th>
+                <th>STATUS</th>
+                <th>ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((student) => (
+                <tr key={student.id}>
+                  <td>
+                    <div className="student-name">
+                      <span className="student-initials lavender">{`${student.firstName[0]}${student.lastName[0]}`}</span>
+                      <b>
+                        {student.firstName} {student.lastName}
+                      </b>
+                    </div>
+                  </td>
+                  <td>{student.admissionNumber}</td>
+                  <td>{student.className}</td>
+                  <td>
+                    <span
+                      className={`status-tag ${student.status.toLowerCase()}`}
+                    >
+                      {student.status}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="student-row-actions">
+                      <button
+                        aria-label={`Edit ${student.firstName} ${student.lastName}`}
+                        onClick={() => openEdit(student)}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        aria-label={`Delete ${student.firstName} ${student.lastName}`}
+                        onClick={() => deleteStudent(student)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {filtered.length === 0 && (
+            <p className="empty-search">
+              No students match your search or filter.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <button className="module-back-button" onClick={onBack}>
+        <LayoutDashboard size={16} /> Back to overview
+      </button>
+
+      {showForm && (
+        <div
+          className="student-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowForm(false);
+          }}
+        >
+          <section
+            className="student-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="student-form-title"
+          >
+            <div className="student-modal-heading">
+              <div>
+                <p className="admin-kicker">STUDENT RECORD</p>
+                <h2 id="student-form-title">
+                  {editingId ? "Edit student" : "Register a student"}
+                </h2>
+              </div>
+              <button
+                onClick={() => setShowForm(false)}
+                aria-label="Close form"
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <form onSubmit={saveStudent}>
+              <div className="student-form-grid">
+                <label>
+                  First name
+                  <input
+                    required
+                    maxLength={60}
+                    value={form.firstName}
+                    onChange={(e) =>
+                      setForm({ ...form, firstName: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Last name
+                  <input
+                    required
+                    maxLength={60}
+                    value={form.lastName}
+                    onChange={(e) =>
+                      setForm({ ...form, lastName: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Admission number
+                  <input
+                    required
+                    maxLength={30}
+                    value={form.admissionNumber}
+                    onChange={(e) =>
+                      setForm({ ...form, admissionNumber: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Class
+                  <input
+                    required
+                    maxLength={60}
+                    placeholder="e.g. Basic 2"
+                    value={form.className}
+                    onChange={(e) =>
+                      setForm({ ...form, className: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Status
+                  <select
+                    value={form.status}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        status: e.target.value as "Active" | "Inactive",
+                      })
+                    }
+                  >
+                    <option>Active</option>
+                    <option>Inactive</option>
+                  </select>
+                </label>
+              </div>
+              {message && (
+                <p className="student-form-error" role="alert">
+                  {message}
+                </p>
+              )}
+              <div className="student-form-actions">
+                <button
+                  type="button"
+                  className="module-back-button"
+                  onClick={() => setShowForm(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="admin-primary-button">
+                  <Save size={16} />{" "}
+                  {editingId ? "Save changes" : "Add student"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -698,6 +1136,8 @@ export default function AdminDashboardPage() {
                 <span>Administrator workspace · Prototype v0.3</span>
               </footer>
             </>
+          ) : activeSection === "students" ? (
+            <StudentsModule onBack={() => navigateTo("overview")} />
           ) : (
             <ModuleLanding section={activeSection} onNavigate={navigateTo} />
           )}
