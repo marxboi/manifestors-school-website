@@ -1,40 +1,51 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 export default function AdminLoginForm() {
-  const router = useRouter();
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleLogin(e: React.FormEvent) {
+  async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (loading) return;
 
     setLoading(true);
     setError("");
 
-    const supabase = createClient();
+    try {
+      const supabase = createClient();
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+      const { error: loginError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
 
-    if (error) {
-      setError("Invalid email or password. Please try again.");
+      if (loginError) {
+        setError(loginError.message);
+        setLoading(false);
+        return;
+      }
+
+      // Reload the application so the server can read the new session.
+      window.location.assign("/admin");
+    } catch (err) {
+      console.error("Administrator login error:", err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
+
       setLoading(false);
-      return;
     }
-
-    router.replace("/admin");
-    router.refresh();
   }
 
   return (
@@ -50,6 +61,7 @@ export default function AdminLoginForm() {
             <small>SCHOOL</small>
           </span>
         </div>
+
         <div className="admin-login-brand-message">
           <span className="admin-login-eyebrow">Administrator portal</span>
           <h2>Leading with excellence.</h2>
@@ -57,10 +69,14 @@ export default function AdminLoginForm() {
             A dedicated workspace for the people who help our learners thrive.
           </p>
         </div>
+
         <span className="admin-login-motto">TOTAL EXCELLENCE</span>
       </aside>
 
-      <section className="admin-login-content" aria-labelledby="admin-login-title">
+      <section
+        className="admin-login-content"
+        aria-labelledby="admin-login-title"
+      >
         <div className="admin-login-heading">
           <span className="admin-login-eyebrow">Secure access</span>
           <h1 id="admin-login-title">Administrator Login</h1>
@@ -77,12 +93,13 @@ export default function AdminLoginForm() {
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@manifestorsschool.com"
+              placeholder="Enter your email address"
             />
           </div>
 
           <div className="admin-login-field">
             <label htmlFor="admin-password">Password</label>
+
             <div className="admin-password-field">
               <input
                 id="admin-password"
@@ -93,6 +110,7 @@ export default function AdminLoginForm() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
               />
+
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
