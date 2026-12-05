@@ -1,6 +1,7 @@
 "use client";
 
 import StudentsModule from "@/components/admin/students-module";
+import ClassesModule from "@/components/admin/classes-module";
 
 // @ts-ignore CSS side-effect imports are handled by the framework bundler.
 import "./admin.css";
@@ -473,6 +474,8 @@ export default function AdminDashboardClient({
             </>
           ) : activeSection === "students" ? (
             <StudentsModule schoolId={schoolId} />
+          ) : activeSection === "classes-and-subjects" ? (
+            <ClassesModule schoolId={schoolId} />
           ) : (
             <ModuleLanding section={activeSection} onNavigate={navigateTo} />
           )}
