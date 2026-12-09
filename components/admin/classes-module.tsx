@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { validateClass } from "@/lib/validation";
 
 type SchoolClass = {
   id: string;
@@ -47,7 +48,8 @@ export default function ClassesModule({ schoolId }: { schoolId: string }) {
       .order("name", { ascending: true });
 
     if (loadError) {
-      setError(`Could not load classes: ${loadError.message}`);
+      console.error("classes load failed", loadError.code);
+      setError("Could not load classes. Please refresh and try again.");
       setClasses([]);
       setLoading(false);
       return;
@@ -62,9 +64,7 @@ export default function ClassesModule({ schoolId }: { schoolId: string }) {
           .eq("school_id", schoolId)
           .eq("class_id", schoolClass.id);
         if (countError) {
-          throw new Error(
-            `Could not count students in ${schoolClass.name}: ${countError.message}`,
-          );
+          throw new Error(`Could not count students in ${schoolClass.name}.`);
         }
         return { ...schoolClass, studentCount: count ?? 0 } as SchoolClass;
       }),
@@ -117,11 +117,13 @@ export default function ClassesModule({ schoolId }: { schoolId: string }) {
     setSaving(true);
     setError("");
     setNotice("");
-    const payload = {
-      school_id: schoolId,
-      name: form.name.trim(),
-      section: form.section.trim() || null,
-    };
+    const checked = validateClass(form);
+    if (!checked.ok) {
+      setError(checked.error);
+      setSaving(false);
+      return;
+    }
+    const payload = { school_id: schoolId, ...checked.value };
 
     const result = editingClass
       ? await supabase
@@ -138,7 +140,7 @@ export default function ClassesModule({ schoolId }: { schoolId: string }) {
         setError("A class with this name already exists at this school.");
       else if (result.error.code === "42501")
         setError("Your account does not have permission to manage classes.");
-      else setError(result.error.message);
+      else setError("Could not save the class. Please try again.");
       setSaving(false);
       return;
     }
@@ -180,7 +182,9 @@ export default function ClassesModule({ schoolId }: { schoolId: string }) {
       setError(
         deleteError.code === "42501"
           ? "Your account does not have permission to delete classes."
-          : deleteError.message,
+          : deleteError.code === "23503"
+            ? "This class is still linked to subjects or academic records. Remove those links before deleting it."
+            : "Could not delete the class. Please try again.",
       );
       return;
     }

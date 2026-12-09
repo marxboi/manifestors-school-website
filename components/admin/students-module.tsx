@@ -10,12 +10,12 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Trash2,
   UserPlus,
   X,
   Save,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { csvCell, validateStudent } from "@/lib/validation";
 
 type StudentStatus = "active" | "inactive" | "graduated" | "transferred";
 
@@ -99,17 +99,14 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
     ]);
 
     if (studentResult.error) {
-      setError(studentResult.error.message);
+      setError("Could not load students. Please refresh and try again.");
       setStudents([]);
     } else {
       setStudents((studentResult.data ?? []) as unknown as Student[]);
     }
 
     if (classResult.error) {
-      setError(
-        (current) =>
-          current || `Could not load classes: ${classResult.error.message}`,
-      );
+      setError((current) => current || "Could not load classes.");
       setClasses([]);
     } else {
       setClasses((classResult.data ?? []) as SchoolClass[]);
@@ -172,16 +169,13 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
     setError("");
     setNotice("");
 
-    const payload = {
-      school_id: schoolId,
-      admission_number: form.admission_number.trim(),
-      first_name: form.first_name.trim(),
-      last_name: form.last_name.trim(),
-      other_names: form.other_names.trim() || null,
-      class_id: form.class_id || null,
-      date_of_birth: form.date_of_birth || null,
-      status: form.status,
-    };
+    const checked = validateStudent(form);
+    if (!checked.ok) {
+      setError(checked.error);
+      setSaving(false);
+      return;
+    }
+    const payload = { school_id: schoolId, ...checked.value };
 
     const result = editingStudent
       ? await supabase
@@ -201,7 +195,7 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
           "Your account does not have permission to save student records.",
         );
       } else {
-        setError(result.error.message);
+        setError("Could not save the student record. Please try again.");
       }
       setSaving(false);
       return;
@@ -219,31 +213,8 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
     setSaving(false);
   };
 
-  const deleteStudent = async (student: Student) => {
-    const confirmed = window.confirm(
-      `Permanently delete the record for ${student.first_name} ${student.last_name}? This action cannot be undone.`,
-    );
-    if (!confirmed) return;
-
-    setError("");
-    setNotice("");
-    const { error: deleteError } = await supabase
-      .from("students")
-      .delete()
-      .eq("id", student.id)
-      .eq("school_id", schoolId);
-
-    if (deleteError) {
-      setError(
-        deleteError.code === "42501"
-          ? "Your account does not have permission to delete student records."
-          : deleteError.message,
-      );
-      return;
-    }
-    setNotice("Student record deleted.");
-    await loadData();
-  };
+  // Student records are retained for audit, attendance, results and fee history.
+  // Use the editable status field (Inactive / Graduated / Transferred) instead of hard deletion.
 
   const exportCsv = () => {
     const columns = [
@@ -265,11 +236,7 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
       statusLabels[student.status],
     ]);
     const csv = [columns, ...rows]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value).replaceAll('"', '""')}"`)
-          .join(","),
-      )
+      .map((row) => row.map((value) => csvCell(value)).join(","))
       .join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -434,12 +401,6 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
                           onClick={() => openEdit(student)}
                         >
                           <Pencil size={15} />
-                        </button>
-                        <button
-                          aria-label={`Delete ${student.first_name} ${student.last_name}`}
-                          onClick={() => void deleteStudent(student)}
-                        >
-                          <Trash2 size={15} />
                         </button>
                       </div>
                     </td>

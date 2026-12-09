@@ -1,0 +1,231 @@
+/* Styles for the Teachers, Attendance, Results, Fees, Reports, Settings and Portal screens. */
+.module-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.module-tab-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #eeeaf2;
+}
+.module-tab {
+  border: 0;
+  background: none;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #82798b;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.module-tab.active {
+  color: #70428e;
+  border-bottom-color: #70428e;
+}
+.module-tab:focus-visible,
+.att-btn:focus-visible {
+  outline: 2px solid #70428e;
+  outline-offset: 2px;
+}
+.module-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+  padding: 14px 18px;
+}
+.module-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #5f566b;
+  min-width: 170px;
+}
+.module-filters select,
+.module-filters input {
+  height: 40px;
+  border: 1px solid #e3deea;
+  border-radius: 7px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #403648;
+  background: #fff;
+}
+.module-filter-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.guardian-form {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.student-form-grid textarea {
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid #e3deea;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  resize: vertical;
+}
+.attendance-options {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.att-btn {
+  border: 1px solid #e3deea;
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: #6f6879;
+  cursor: pointer;
+}
+.att-btn.on.att-present {
+  background: #eaf5ed;
+  border-color: #4c9563;
+  color: #2f6f47;
+}
+.att-btn.on.att-absent {
+  background: #fdecec;
+  border-color: #d35b5b;
+  color: #a12f2f;
+}
+.att-btn.on.att-late {
+  background: #fff1e5;
+  border-color: #d18b45;
+  color: #9a5a17;
+}
+.att-btn.on.att-excused {
+  background: #f1e9f7;
+  border-color: #70428e;
+  color: #70428e;
+}
+.score-input {
+  width: 84px;
+  height: 36px;
+  border: 1px solid #e3deea;
+  border-radius: 6px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+}
+.balance-owing {
+  color: #a12f2f;
+  font-weight: 700;
+}
+.balance-clear {
+  color: #2f6f47;
+  font-weight: 700;
+}
+.rate-bar {
+  position: relative;
+  display: inline-block;
+  width: 140px;
+  height: 18px;
+  background: #f1eff4;
+  border-radius: 9px;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.rate-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #b793cd;
+}
+.rate-bar b {
+  position: relative;
+  padding-left: 8px;
+  font-size: 10px;
+  color: #382747;
+  line-height: 18px;
+}
+.student-row-actions button[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.portal-shell {
+  min-height: 100vh;
+  background: #f7f5fa;
+}
+.portal-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 22px;
+  background: #fff;
+  border-bottom: 1px solid #eeeaf2;
+}
+.portal-top img {
+  width: 38px;
+  height: 38px;
+}
+.portal-top .portal-title {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: #382747;
+}
+.portal-top .portal-title small {
+  color: #82798b;
+  font-size: 11px;
+}
+.portal-top .export-button {
+  margin-left: auto;
+}
+.portal-body {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 22px 16px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.portal-body .classes-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .portal-body .classes-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .module-filter-actions {
+    margin-left: 0;
+  }
+}
+.child-switch {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .report-card-print,
+  .report-card-print * {
+    visibility: visible;
+  }
+  .report-card-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    box-shadow: none;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

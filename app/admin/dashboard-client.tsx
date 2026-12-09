@@ -1,10 +1,19 @@
 "use client";
 
 import StudentsModule from "@/components/admin/students-module";
-import ClassesModule from "@/components/admin/classes-module";
+import ClassesSubjectsModule from "@/components/admin/classes-subjects-module";
+import TeachersModule from "@/components/admin/teachers-module";
+import GuardiansModule from "@/components/admin/guardians-module";
+import AttendanceModule from "@/components/admin/attendance-module";
+import ResultsModule from "@/components/admin/results-module";
+import AcademicSessionsModule from "@/components/admin/sessions-module";
+import FeesModule from "@/components/admin/fees-module";
+import ReportsModule from "@/components/admin/reports-module";
+import SettingsModule from "@/components/admin/settings-module";
+import OverviewStats from "@/components/admin/overview-stats";
 
-// @ts-ignore CSS side-effect imports are handled by the framework bundler.
 import "./admin.css";
+import "./modules.css";
 
 import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -47,6 +56,7 @@ const menuGroups = [
       ["Overview", LayoutDashboard],
       ["Students", Users],
       ["Teachers", UserRound],
+      ["Parents", UserPlus],
       ["Classes & Subjects", BookOpen],
     ],
   },
@@ -83,6 +93,12 @@ const moduleDescriptions: Record<
     description: "Manage teaching staff profiles and their school assignments.",
     icon: UserRound,
     tasks: ["Teacher directory", "Add staff member", "Staff assignments"],
+  },
+  parents: {
+    title: "Parents",
+    description: "Invite parents and link them to their children.",
+    icon: UserPlus,
+    tasks: [],
   },
   "classes-and-subjects": {
     title: "Classes & Subjects",
@@ -331,6 +347,17 @@ export default function AdminDashboardClient({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
+  const [signingOut, setSigningOut] = useState(false);
+
+  const signOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      window.location.assign("/admin/login");
+    }
+  };
 
   useEffect(() => {
     const syncSectionFromHash = () => {
@@ -403,6 +430,13 @@ export default function AdminDashboardClient({
               </span>
               <ChevronDown size={15} />
             </div>
+            <button
+              className="export-button"
+              onClick={() => void signOut()}
+              disabled={signingOut}
+            >
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
           </div>
         </header>
 
@@ -426,6 +460,8 @@ export default function AdminDashboardClient({
                   <Plus size={17} /> Register student
                 </button>
               </section>
+
+              <OverviewStats schoolId={schoolId} />
 
               <section className="admin-panel admin-getting-started">
                 <div className="panel-heading">
@@ -474,8 +510,24 @@ export default function AdminDashboardClient({
             </>
           ) : activeSection === "students" ? (
             <StudentsModule schoolId={schoolId} />
+          ) : activeSection === "teachers" ? (
+            <TeachersModule schoolId={schoolId} />
+          ) : activeSection === "parents" ? (
+            <GuardiansModule schoolId={schoolId} />
           ) : activeSection === "classes-and-subjects" ? (
-            <ClassesModule schoolId={schoolId} />
+            <ClassesSubjectsModule schoolId={schoolId} />
+          ) : activeSection === "attendance" ? (
+            <AttendanceModule schoolId={schoolId} />
+          ) : activeSection === "results" ? (
+            <ResultsModule schoolId={schoolId} />
+          ) : activeSection === "academic-sessions" ? (
+            <AcademicSessionsModule schoolId={schoolId} />
+          ) : activeSection === "school-fees" ? (
+            <FeesModule schoolId={schoolId} />
+          ) : activeSection === "reports" ? (
+            <ReportsModule schoolId={schoolId} schoolName={schoolName} />
+          ) : activeSection === "settings" ? (
+            <SettingsModule schoolId={schoolId} userEmail={userEmail} />
           ) : (
             <ModuleLanding section={activeSection} onNavigate={navigateTo} />
           )}

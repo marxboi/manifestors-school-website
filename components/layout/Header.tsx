@@ -2,10 +2,8 @@
 import { useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import Brand from "@/components/layout/Brand";
-import ParentPortalNotice from "@/components/ui/ParentPortalNotice";
 export default function Header() {
   const [open, setOpen] = useState(false);
-  const [notice, setNotice] = useState(false);
   const close = () => setOpen(false);
   return (
     <>
@@ -42,19 +40,12 @@ export default function Header() {
             <a className="nav-admin" href="/admin/login" onClick={close}>
               Admin
             </a>
-            <button
-              className="nav-login"
-              onClick={() => {
-                setNotice(true);
-                close();
-              }}
-            >
-              Parent Portal <ArrowRight size={15} />
-            </button>
+            <a className="nav-login" href="/portal/login" onClick={close}>
+              Parent &amp; Teacher Portal <ArrowRight size={15} />
+            </a>
           </nav>
         </div>
       </header>
-      {notice && <ParentPortalNotice onClose={() => setNotice(false)} />}
     </>
   );
 }

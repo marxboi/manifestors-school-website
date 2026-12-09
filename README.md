@@ -1,60 +1,49 @@
-# Manifestors School Website
+# Manifestors School Website & Management System
 
-A modular Next.js website prototype updated with the school's supplied identity materials.
+A Next.js application for Manifestors School with a public school website, a role-protected administrator workspace, and a parent/teacher portal backed by Supabase.
 
-## Included
+## Technology
+- Next.js App Router, React and TypeScript
+- Tailwind/CSS-based responsive interface
+- Supabase Auth and PostgreSQL with Row Level Security
+- Server-side invitation endpoint for teacher and parent accounts
 
-- Manifestors School branding and cropped crest from the supplied exercise-book cover
-- Purple and lime-green visual palette sampled from the book cover
-- Mission and vision transcribed from the photographed school display board
-- Motto: Total Excellence
-- Address: 3, Unity Street, Gbesoke Bus Stop, Agbede Transformer Centre, Ikorodu, Lagos State
-- Phone numbers: 08052675642 and 08025558933
-- Learning stages: Kindergarten, Nursery, Basic and College
-- Core values that are legible in the supplied display-board photograph
-- Responsive homepage and editable modular components
+## Main features
+- Public school website with the school's crest, mission, vision and contact information
+- Administrator workspace: students, teachers, parents/guardians, classes, subjects, class-subject mapping, teacher assignments, attendance, results, academic sessions/terms, fees, reports and settings
+- Teacher portal: assigned classes, attendance and results (permissions are also enforced in the database)
+- Parent portal: linked children's attendance, results and fee information
+- School-scoped records, audit logging and database integrity checks
 
 ## Run locally
-
-1. Install Node.js LTS.
-2. Extract the ZIP and open this project folder in VS Code.
+1. Use Node.js 20.9 or later.
+2. Extract the ZIP and open the project folder in VS Code.
 3. Run `npm install`.
-4. Run `npm run dev`.
-5. Visit http://localhost:3000.
+4. Copy `.env.example` to `.env.local` and add the environment values.
+5. Run `npm run dev`.
+6. Visit `http://localhost:3000`.
 
-## Editing
+Do not upload `.env.local`, service-role keys, or `node_modules` when sharing the project. Keep the service-role key server-only as `SUPABASE_SERVICE_ROLE_KEY`; never prefix it with `NEXT_PUBLIC_`.
 
-- `data/school.ts`: school name, motto, address, phone, mission, vision, learning stages and values.
-- `components/layout/`: brand, header, top bar and footer.
-- `components/sections/`: homepage content sections.
-- `app/globals.css`: colours, typography, spacing and responsive styling.
-- `public/images/school-building.jpg`: replace the temporary school photograph later.
-- `public/images/manifestors-crest.svg`: official school crest supplied by the school.
+## Supabase setup
+Apply migrations from `supabase/migrations/` in numeric order: **001 → 002 → 003 → 004 → 005 → 006**. See `docs/SETUP_GUIDE.md` and `docs/ADMIN_ACCOUNT_SETUP.md`.
 
-## Confirm before public launch
+After migrations, configure the first administrator using the controlled provisioning instructions. Public sign-ups should remain disabled; teacher and parent accounts are invited by an administrator.
 
-The board appears to say “royal and excellent attention”; that wording is transcribed as visible and should be confirmed by management. Some core-value text is obscured in the photograph, so the values list is limited to clearly readable items. Confirm the official public names for the four learning stages. The Parent Portal is still a demo notice; no live student records or authentication are connected. Do not add real student information until the school authorizes deployment and access controls are in place.
+## School identity
+- School name: Manifestors School
+- Motto: **TOTAL EXCELLENCE**
+- Vision statement (retain exactly): “Committed to be a school of first choice for children, parents and staff, serving our community / stakeholders with royal and excellent attention.”
+- Crest: `public/images/manifestors-crest.svg`
+- School imagery: `public/images/school-building.jpg`
 
-## Phase 2 — Administrator dashboard
+## Before real student data or public launch
+- Apply all migrations to the intended Supabase project in order.
+- Confirm admin, teacher and parent RLS policies with separate test accounts.
+- Verify the teacher and parent invitation flows end to end.
+- Confirm backups, retention and incident-response arrangements with the school.
+- Run `npm run lint`, `npm run build` and `npm run audit:prod`.
+- Scan repository history for accidentally committed secrets and rotate any exposed credentials.
+- Obtain school authorization before entering real student or guardian data.
 
-- Use the **Admin** button in the homepage navigation, or visit `/admin/login`, to sign in. After signing in, you are redirected to the `/admin` dashboard.
-- Dashboard figures, activities and student profiles are fictional demonstration data.
-- Search in the sample student directory works in the browser.
-- Quick actions are placeholders and do not save data yet.
-- Initial database foundation: `supabase/migrations/001_initial_school_schema.sql`.
-- Phase notes: `docs/PHASE-2-ADMIN-DASHBOARD.md`.
-
-### Supabase setup (not connected yet)
-
-Copy `.env.example` to `.env.local` when we begin integration and add the Supabase project URL and anon/publishable key. Never expose the service-role key in frontend code.
-
-## Official school logo
-
-The supplied Manifestors School crest is stored at `public/images/manifestors-crest.svg`.
-The website header and administrator dashboard use this asset. Replace this file to update the crest in both places.
-
-## Latest visual update
-
-- `public/images/manifestors-crest.svg` is the flat 2D purple/green school crest used in the header and admin area.
-- `public/images/school-building.jpg` is the enhanced, correctly oriented school courtyard photograph used as the homepage hero background.
-- Replace either asset in `public/images/` to update the branding or school photograph later.
+See `docs/SECURITY_AUDIT.md` for the security review and manual deployment requirements. Treat its verification statements as specific to the environment in which those checks were originally performed; repeat the checks against the current deployment before go-live.

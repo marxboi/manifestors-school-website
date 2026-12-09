@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/Server";
+import { createClient } from "@/lib/supabase/server";
 import AdminDashboardClient from "./dashboard-client";
 
 export const dynamic = "force-dynamic";

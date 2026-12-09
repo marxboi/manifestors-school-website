@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/Server";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function SupabaseTest() {
   const supabase = await createClient();
