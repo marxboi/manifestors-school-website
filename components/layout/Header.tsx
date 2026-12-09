@@ -11,14 +11,17 @@ export default function Header() {
         <div className="container nav-wrap">
           <Brand />
           <button
+            type="button"
             className="menu-toggle"
-            aria-label="Toggle navigation"
+            aria-label={open ? "Close navigation" : "Open navigation"}
+            aria-controls="primary-navigation"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
           >
             {open ? <X /> : <Menu />}
           </button>
           <nav
+            id="primary-navigation"
             className={open ? "nav-links open" : "nav-links"}
             aria-label="Main navigation"
           >

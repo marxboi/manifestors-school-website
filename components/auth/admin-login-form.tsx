@@ -123,7 +123,7 @@ export default function AdminLoginForm({
             {mode === "forgot"
               ? "Enter your email and we will send a reset link."
               : isPortal
-                ? "Sign in to view your school records."
+                ? "Sign in to view your school records. Portal accounts are created by the school administrator by invitation."
                 : "Sign in to manage Manifestors School."}
           </p>
         </div>

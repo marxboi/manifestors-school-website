@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
-import { createClient } from "../../lib/supabase/client";
-import { fetchAll, gradeFor, naira } from "../../lib/format";
+import { createClient } from "@/lib/supabase/client";
+import { fetchAll, gradeFor, naira } from "@/lib/format";
 
 type Child = {
   id: string;
