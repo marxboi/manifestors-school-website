@@ -135,7 +135,7 @@ export async function POST(request: Request) {
     const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
       data: { full_name: fullName },
       ...(site
-        ? { redirectTo: `${site}/auth/confirm?next=/set-password` }
+        ? { redirectTo: `${site}/auth/complete-invite?next=/set-password` }
         : {}),
     });
     if (error || !data.user)
