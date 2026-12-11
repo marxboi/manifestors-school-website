@@ -6,9 +6,9 @@ import Link from "next/link";
 export default function AdminLoginForm({
   audience = "admin",
 }: {
-  audience?: "admin" | "portal";
+  audience?: "admin" | "parent";
 }) {
-  const isPortal = audience === "portal";
+  const isParent = audience === "parent";
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [info, setInfo] = useState("");
   const [email, setEmail] = useState("");
@@ -43,7 +43,7 @@ export default function AdminLoginForm({
       }
 
       // Reload so the server reads the new session cookie.
-      window.location.assign(isPortal ? "/portal" : "/admin");
+      window.location.assign(isParent ? "/portal" : "/admin");
     } catch {
       setError(
         "Could not reach the server. Check your connection and try again.",
@@ -91,10 +91,10 @@ export default function AdminLoginForm({
 
         <div className="admin-login-brand-message">
           <span className="admin-login-eyebrow">
-            {isPortal ? "Parent & teacher portal" : "Administrator portal"}
+            {isParent ? "Parent portal" : "Administrator portal"}
           </span>
           <h2>
-            {isPortal
+            {isParent
               ? "Together for every learner."
               : "Leading with excellence."}
           </h2>
@@ -115,15 +115,15 @@ export default function AdminLoginForm({
           <h1 id="admin-login-title">
             {mode === "forgot"
               ? "Reset password"
-              : isPortal
-                ? "Parent & Teacher Login"
+              : isParent
+                ? "Parent Login"
                 : "Administrator Login"}
           </h1>
           <p>
             {mode === "forgot"
               ? "Enter your email and we will send a reset link."
-              : isPortal
-                ? "Sign in to view your school records. Portal accounts are created by the school administrator by invitation."
+              : isParent
+                ? "Sign in to view your child’s school records. Parent accounts are created by the school administrator by invitation."
                 : "Sign in to manage Manifestors School."}
           </p>
         </div>

@@ -14,7 +14,7 @@ const RELATIONSHIPS = ["Mother", "Father", "Guardian", "Other"];
 const json = (body: object, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
-// Admin-only: creates (or reuses) a login for a teacher or a parent and links it to the school.
+// Admin-only: creates (or reuses) a parent login and links it to a student.
 export async function POST(request: Request) {
   if (!isSameOrigin(request.headers))
     return json({ error: "Request blocked." }, 403);
@@ -55,79 +55,62 @@ export async function POST(request: Request) {
   } catch {
     return json({ error: "Invalid request." }, 400);
   }
-  const kind = body.kind;
+  if (body.kind !== "parent") return json({ error: "Invalid request." }, 400);
 
   let email = "";
   let fullName = "";
   let studentId = "";
-  let teacherId = "";
   let relationship = "Guardian";
 
-  if (kind === "teacher") {
-    teacherId = String(body.teacherId ?? "");
-    if (!UUID.test(teacherId)) return json({ error: "Invalid teacher." }, 400);
-    const { data: teacher } = await admin
-      .from("teachers")
-      .select("id, full_name, email, school_id")
-      .eq("id", teacherId)
-      .eq("school_id", schoolId)
-      .maybeSingle();
-    if (!teacher || !teacher.email)
-      return json(
-        { error: "Add an email address to this teacher first." },
-        400,
-      );
-    email = String(teacher.email).toLowerCase();
-    fullName = String(teacher.full_name);
-  } else if (kind === "parent") {
-    email = String(body.email ?? "")
-      .trim()
-      .toLowerCase();
-    fullName = cleanText(body.fullName, 120);
-    studentId = String(body.studentId ?? "");
-    relationship = RELATIONSHIPS.includes(String(body.relationship))
-      ? String(body.relationship)
-      : "Guardian";
-    if (
-      !EMAIL.test(email) ||
-      email.length > 254 ||
-      !fullName ||
-      !UUID.test(studentId)
-    )
-      return json(
-        {
-          error: "Enter the parent's name, a valid email and select a student.",
-        },
-        400,
-      );
-    const { data: student } = await admin
-      .from("students")
-      .select("id")
-      .eq("id", studentId)
-      .eq("school_id", schoolId)
-      .maybeSingle();
-    if (!student) return json({ error: "Student not found." }, 404);
-  } else {
-    return json({ error: "Invalid request." }, 400);
-  }
+  email = String(body.email ?? "")
+    .trim()
+    .toLowerCase();
+  fullName = cleanText(body.fullName, 120);
+  studentId = String(body.studentId ?? "");
+  relationship = RELATIONSHIPS.includes(String(body.relationship))
+    ? String(body.relationship)
+    : "Guardian";
+  if (
+    !EMAIL.test(email) ||
+    email.length > 254 ||
+    !fullName ||
+    !UUID.test(studentId)
+  )
+    return json(
+      {
+        error: "Enter the parent's name, a valid email and select a student.",
+      },
+      400,
+    );
+  const { data: student } = await admin
+    .from("students")
+    .select("id")
+    .eq("id", studentId)
+    .eq("school_id", schoolId)
+    .maybeSingle();
+  if (!student) return json({ error: "Student not found." }, 404);
 
   // 3. Find or create the login.
-  const { data: existing } = await admin
+  const { data: existing, error: existingError } = await admin
     .from("profiles")
     .select("id")
     .ilike("email", email)
     .maybeSingle();
+  if (existingError)
+    return json({ error: "Could not check the parent account." }, 500);
   let userId = existing?.id as string | undefined;
   let invited = false;
 
   if (userId) {
     // Never let this endpoint change the role of someone who is already an admin.
-    const { data: privileged } = await admin
+    const { data: privileged, error: privilegedError } = await admin
       .from("school_memberships")
       .select("id")
       .eq("user_id", userId)
       .in("role", ["owner", "admin"])
       .limit(1);
+    if (privilegedError)
+      return json({ error: "Could not verify the account role." }, 500);
     if (privileged && privileged.length > 0)
       return json({ error: "That email belongs to an administrator." }, 409);
   } else {
@@ -148,7 +131,6 @@ export async function POST(request: Request) {
   }
 
   // 4. Record the profile, role and link (service role bypasses RLS, so scope is enforced above).
-  const role = kind === "teacher" ? "teacher" : "parent";
   const { error: profileError } = await admin
     .from("profiles")
     .upsert({ id: userId, full_name: fullName, email }, { onConflict: "id" });
@@ -157,38 +139,28 @@ export async function POST(request: Request) {
   const { error: memberError } = await admin
     .from("school_memberships")
     .upsert(
-      { school_id: schoolId, user_id: userId, role },
-      { onConflict: "school_id,user_id", ignoreDuplicates: true },
+      { school_id: schoolId, user_id: userId, role: "parent" },
+      { onConflict: "school_id,user_id" },
     );
   if (memberError) return json({ error: "Could not assign the role." }, 500);
 
-  if (kind === "teacher") {
-    const { error } = await admin
-      .from("teachers")
-      .update({ user_id: userId })
-      .eq("id", teacherId)
-      .eq("school_id", schoolId);
-    if (error)
-      return json({ error: "Could not link the teacher account." }, 500);
-  } else {
-    const { error } = await admin.from("parent_student_links").upsert(
-      {
-        school_id: schoolId,
-        parent_user_id: userId,
-        student_id: studentId,
-        relationship,
-      },
-      { onConflict: "parent_user_id,student_id", ignoreDuplicates: true },
-    );
-    if (error)
-      return json({ error: "Could not link the parent to the student." }, 500);
-  }
+  const { error: linkError } = await admin.from("parent_student_links").upsert(
+    {
+      school_id: schoolId,
+      parent_user_id: userId,
+      student_id: studentId,
+      relationship,
+    },
+    { onConflict: "parent_user_id,student_id", ignoreDuplicates: true },
+  );
+  if (linkError)
+    return json({ error: "Could not link the parent to the student." }, 500);
 
   return json({
     ok: true,
     invited,
     message: invited
       ? `Invitation sent to ${email}.`
-      : `${email} already has a login; access was granted without a new invitation.`,
+      : `${email} already has an account and parent access. If the password is unknown, use “Forgot password?” on the parent login page.`,
   });
 }

@@ -19,9 +19,7 @@ export default async function PortalPage() {
     role: string;
     schools: { name: string } | null;
   }[];
-  const portal = rows.filter(
-    (m) => m.role === "teacher" || m.role === "parent",
-  );
+  const portal = rows.filter((m) => m.role === "parent");
   if (portal.length === 0) {
     if (rows.some((m) => m.role === "owner" || m.role === "admin"))
       redirect("/admin");
@@ -34,7 +32,6 @@ export default async function PortalPage() {
       schoolId={schoolId}
       schoolName={portal[0].schools?.name ?? "Manifestors School"}
       userEmail={auth.user.email ?? ""}
-      roles={portal.filter((m) => m.school_id === schoolId).map((m) => m.role)}
     />
   );
 }

@@ -44,7 +44,7 @@ export default function Header() {
               Admin
             </a>
             <a className="nav-login" href="/portal/login" onClick={close}>
-              Parent &amp; Teacher Portal <ArrowRight size={15} />
+              Parent Portal <ArrowRight size={15} />
             </a>
           </nav>
         </div>

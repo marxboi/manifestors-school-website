@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getSiteUrl } from "@/lib/env";
 import { hit } from "@/lib/rate-limit";
 import { getClientIp, isSameOrigin } from "@/lib/request-security";
 import { validateLogin } from "@/lib/validation";
@@ -28,7 +29,13 @@ export async function POST(request: Request) {
   }
   if (email && hit(`forgot:acct:${email}`, 3, 60 * 60_000).allowed) {
     const supabase = await createClient();
-    await supabase.auth.resetPasswordForEmail(email).catch(() => undefined);
+    const site = getSiteUrl();
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      ...(site
+        ? { redirectTo: `${site}/auth/complete-invite?next=/set-password` }
+        : {}),
+    });
+    if (error) console.error("Password reset email failed:", error.code);
   }
   return NextResponse.json(
     { ok: true },

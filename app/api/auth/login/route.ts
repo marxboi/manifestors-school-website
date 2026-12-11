@@ -6,7 +6,7 @@ import { validateLogin } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
-const GENERIC_FAILURE = "Invalid email or password.";
+const INVALID_CREDENTIALS = "Invalid email or password.";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function POST(request: Request) {
@@ -48,13 +48,16 @@ export async function POST(request: Request) {
   }
   const { email, password } = parsed.value;
   const audience =
-    typeof body === "object" &&
-    body !== null &&
-    (body as { audience?: unknown }).audience === "portal"
-      ? "portal"
-      : "admin";
-  const allowedRoles =
-    audience === "portal" ? ["teacher", "parent"] : ["owner", "admin"];
+    typeof body === "object" && body !== null
+      ? (body as { audience?: unknown }).audience
+      : undefined;
+  if (audience !== "admin" && audience !== "parent") {
+    return NextResponse.json(
+      { error: "Invalid sign-in request." },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+  const allowedRoles = audience === "parent" ? ["parent"] : ["owner", "admin"];
 
   // Layer 2: tight limit per IP + account stops brute force on one account.
   const accountKey = `login:acct:${ip}:${email}`;
@@ -70,7 +73,7 @@ export async function POST(request: Request) {
   // The same message for every failure prevents account enumeration.
   if (error || !data.user) {
     return NextResponse.json(
-      { error: GENERIC_FAILURE },
+      { error: INVALID_CREDENTIALS },
       { status: 401, headers: NO_STORE },
     );
   }
@@ -82,11 +85,25 @@ export async function POST(request: Request) {
     .eq("user_id", data.user.id)
     .in("role", allowedRoles);
 
-  if (membershipError || !memberships || memberships.length === 0) {
+  if (membershipError) {
+    console.error("Login role lookup failed:", membershipError.code);
     await supabase.auth.signOut();
     return NextResponse.json(
-      { error: GENERIC_FAILURE },
-      { status: 401, headers: NO_STORE },
+      { error: "Could not verify portal access. Please try again." },
+      { status: 503, headers: NO_STORE },
+    );
+  }
+
+  if (!memberships || memberships.length === 0) {
+    await supabase.auth.signOut();
+    return NextResponse.json(
+      {
+        error:
+          audience === "parent"
+            ? "This account does not have parent portal access yet. Ask the school to invite this email and link your child."
+            : INVALID_CREDENTIALS,
+      },
+      { status: 403, headers: NO_STORE },
     );
   }
 

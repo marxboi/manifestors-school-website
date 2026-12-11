@@ -1,7 +1,3 @@
-"use client";
-
-import { useState } from "react";
-import { Mail } from "lucide-react";
 import CrudModule from "./crud-module";
 import type { FieldDef } from "@/lib/validation";
 
@@ -40,7 +36,6 @@ const fields: FieldDef[] = [
 ];
 
 export default function TeachersModule({ schoolId }: { schoolId: string }) {
-  const [busyId, setBusyId] = useState("");
   return (
     <CrudModule
       schoolId={schoolId}
@@ -48,8 +43,8 @@ export default function TeachersModule({ schoolId }: { schoolId: string }) {
       title="Teachers"
       singular="Teacher"
       kicker="STAFF"
-      subtitle="Manage teaching staff. Invite a teacher to give them a login for attendance and results."
-      select="id, school_id, user_id, staff_number, full_name, email, phone, status"
+      subtitle="Manage teaching staff records."
+      select="id, school_id, staff_number, full_name, email, phone, status"
       order={{ column: "full_name", ascending: true }}
       fields={fields}
       uniqueMessage="A teacher with that staff number or email already exists."
@@ -64,47 +59,7 @@ export default function TeachersModule({ schoolId }: { schoolId: string }) {
           label: "Status",
           render: (r) => <span className="status-tag">{r.status}</span>,
         },
-        {
-          label: "Login",
-          render: (r) => (r.user_id ? "Account linked" : "No login yet"),
-        },
       ]}
-      rowActions={(row, { reload, notify }) =>
-        row.email && row.status === "active" ? (
-          <button
-            aria-label="Send login invitation"
-            title={
-              row.user_id ? "Account already linked" : "Send login invitation"
-            }
-            disabled={busyId === row.id || Boolean(row.user_id)}
-            onClick={async () => {
-              setBusyId(row.id);
-              try {
-                const res = await fetch("/api/admin/invite", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ kind: "teacher", teacherId: row.id }),
-                });
-                const body = (await res.json().catch(() => ({}))) as {
-                  message?: string;
-                  error?: string;
-                };
-                notify(
-                  body.message ??
-                    body.error ??
-                    "Could not send the invitation.",
-                  !res.ok,
-                );
-                if (res.ok) await reload();
-              } finally {
-                setBusyId("");
-              }
-            }}
-          >
-            <Mail size={15} />
-          </button>
-        ) : null
-      }
     />
   );
 }

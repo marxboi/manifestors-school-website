@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   UserPlus,
   X,
   Save,
@@ -74,6 +75,7 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [form, setForm] = useState<StudentForm>(emptyForm);
@@ -213,8 +215,53 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
     setSaving(false);
   };
 
-  // Student records are retained for audit, attendance, results and fee history.
-  // Use the editable status field (Inactive / Graduated / Transferred) instead of hard deletion.
+  const deleteStudent = async (student: Student) => {
+    if (deletingId) return;
+    const name = [student.first_name, student.last_name, student.other_names]
+      .filter(Boolean)
+      .join(" ");
+    const confirmed = window.confirm(
+      `Permanently delete ${name}? This is allowed only if the student has no attendance, results, or fee-payment history. The parent link will also be removed. This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingId(student.id);
+    setError("");
+    setNotice("");
+    const { data, error: deleteError } = await supabase
+      .from("students")
+      .delete()
+      .eq("id", student.id)
+      .eq("school_id", schoolId)
+      .select("id")
+      .maybeSingle();
+
+    if (deleteError) {
+      if (deleteError.code === "23514" || deleteError.code === "23503") {
+        setError(
+          "This student has linked attendance, results, or fee-payment history and cannot be permanently deleted. Change the status to inactive instead.",
+        );
+      } else if (deleteError.code === "42501") {
+        setError("Your account does not have permission to delete students.");
+      } else {
+        setError("Could not delete the student record. Please try again.");
+      }
+      setDeletingId("");
+      return;
+    }
+
+    if (!data) {
+      setError("The student record was not found or could not be deleted.");
+      setDeletingId("");
+      return;
+    }
+
+    setNotice(
+      "Student record deleted. The parent link to this student was removed.",
+    );
+    await loadData();
+    setDeletingId("");
+  };
 
   const exportCsv = () => {
     const columns = [
@@ -401,6 +448,18 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
                           onClick={() => openEdit(student)}
                         >
                           <Pencil size={15} />
+                        </button>
+                        <button
+                          aria-label={`Delete ${student.first_name} ${student.last_name}`}
+                          title="Permanently delete this student"
+                          disabled={deletingId === student.id}
+                          onClick={() => void deleteStudent(student)}
+                        >
+                          {deletingId === student.id ? (
+                            <Loader2 className="spin" size={15} />
+                          ) : (
+                            <Trash2 size={15} />
+                          )}
                         </button>
                       </div>
                     </td>

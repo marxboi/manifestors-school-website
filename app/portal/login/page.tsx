@@ -4,7 +4,7 @@ import "../../admin/login/login.css";
 export default function PortalLoginPage() {
   return (
     <main className="admin-login-page">
-      <AdminLoginForm audience="portal" />
+      <AdminLoginForm audience="parent" />
     </main>
   );
 }

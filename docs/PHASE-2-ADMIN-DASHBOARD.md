@@ -21,7 +21,7 @@ This milestone is a frontend demonstration. Dashboard totals, student names and 
 4. Implement authentication and role-aware route protection.
 5. Connect student registration and the student directory.
 6. Add staff, class, subject and academic-session management.
-7. Build teacher and parent portals with least-privilege access.
+7. Build the parent portal with least-privilege access. Teacher portal access is currently disabled.
 8. Add audit logging and test Row Level Security with separate accounts.
 
 Do not put a Supabase service-role key in frontend code or in a `NEXT_PUBLIC_` variable. Do not use real student information until the school has authorized the project and access controls have been tested.

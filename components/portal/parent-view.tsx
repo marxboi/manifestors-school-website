@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAll, gradeFor, naira } from "@/lib/format";
@@ -29,8 +29,10 @@ type Pay = {
 
 export default function ParentView({ schoolId }: { schoolId: string }) {
   const supabase = useMemo(() => createClient(), []);
+  const requestId = useRef(0);
   const [children, setChildren] = useState<Child[] | null>(null);
   const [childId, setChildId] = useState("");
+  const [initialError, setInitialError] = useState("");
   const [att, setAtt] = useState<Att[]>([]);
   const [results, setResults] = useState<Res[]>([]);
   const [pays, setPays] = useState<Pay[]>([]);
@@ -39,109 +41,180 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // RLS on students limits this list to children explicitly linked to this parent.
   useEffect(() => {
-    supabase
-      .from("students")
-      .select("id, first_name, last_name, admission_number, classes(name)")
-      .eq("school_id", schoolId)
-      .order("first_name")
-      .then(({ data, error: e }) => {
-        if (e) setError("Could not load your children’s records.");
-        const list = (data ?? []) as unknown as Child[];
-        setChildren(list);
-        setChildId(list[0]?.id ?? "");
-      });
+    let active = true;
+    (async () => {
+      const { data, error: queryError } = await supabase
+        .from("students")
+        .select("id, first_name, last_name, admission_number, classes(name)")
+        .eq("school_id", schoolId)
+        .order("first_name");
+
+      if (!active) return;
+      if (queryError) {
+        setInitialError(
+          "We couldn't load your linked children. Please refresh or contact the school office.",
+        );
+        setChildren([]);
+        return;
+      }
+
+      const list = (data ?? []) as unknown as Child[];
+      setChildren(list);
+      setChildId(list[0]?.id ?? "");
+    })();
+    return () => {
+      active = false;
+    };
   }, [schoolId, supabase]);
 
+  // Ignore responses from an earlier child selection so one child's data can
+  // never overwrite the currently selected child's dashboard.
   useEffect(() => {
-    if (!childId) return;
+    const currentRequest = ++requestId.current;
+    let active = true;
+
+    if (!childId) {
+      setAtt([]);
+      setResults([]);
+      setPays([]);
+      setDue([]);
+      setSession("");
+      setLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
     (async () => {
       setLoading(true);
       setError("");
       try {
-        const child = children?.find((c) => c.id === childId);
-        const { data: sess } = await supabase
+        const { data: currentSession, error: sessionError } = await supabase
           .from("academic_sessions")
           .select("id, name")
           .eq("school_id", schoolId)
           .eq("is_current", true)
           .maybeSingle();
-        const [a, r] = await Promise.all([
-          fetchAll<Att>(
-            (x, y) =>
-              supabase
-                .from("attendance_records")
-                .select("attendance_date, status")
-                .eq("student_id", childId)
-                .order("attendance_date", { ascending: false })
-                .range(x, y) as never,
+
+        if (sessionError) throw sessionError;
+
+        const [attendanceRows, resultRows] = await Promise.all([
+          fetchAll<Att>((from, to) =>
+            supabase
+              .from("attendance_records")
+              .select("attendance_date, status")
+              .eq("student_id", childId)
+              .order("attendance_date", { ascending: false })
+              .range(from, to) as never,
           ),
-          fetchAll<Res>(
-            (x, y) =>
-              supabase
-                .from("results")
-                .select(
-                  "ca_score, exam_score, total, subjects(name), terms(name, academic_sessions(name))",
-                )
-                .eq("student_id", childId)
-                .range(x, y) as never,
+          fetchAll<Res>((from, to) =>
+            supabase
+              .from("results")
+              .select(
+                "ca_score, exam_score, total, subjects(name), terms(name, academic_sessions(name))",
+              )
+              .eq("student_id", childId)
+              .range(from, to) as never,
           ),
         ]);
-        setAtt(a);
-        setResults(r);
-        if (sess) {
-          setSession(sess.name as string);
-          const [p, s, cls] = await Promise.all([
+
+        if (!active || requestId.current !== currentRequest) return;
+
+        setAtt(attendanceRows);
+        setResults(resultRows);
+
+        if (currentSession) {
+          const [paymentResult, feeResult] = await Promise.all([
             supabase
               .from("fee_payments")
               .select("amount, paid_on, method, reference")
               .eq("student_id", childId)
-              .eq("session_id", sess.id)
+              .eq("session_id", currentSession.id)
               .order("paid_on", { ascending: false }),
             supabase
               .from("fee_structures")
               .select("name, amount, class_id")
-              .eq("session_id", sess.id),
-            supabase
-              .from("students")
-              .select("class_id")
-              .eq("id", childId)
-              .single(),
+              .eq("session_id", currentSession.id),
           ]);
-          setPays((p.data ?? []) as Pay[]);
-          const classId =
-            (cls.data as { class_id: string | null } | null)?.class_id ?? null;
+
+          if (paymentResult.error || feeResult.error) {
+            throw paymentResult.error ?? feeResult.error;
+          }
+          if (!active || requestId.current !== currentRequest) return;
+
+          setSession(currentSession.name);
+          setPays((paymentResult.data ?? []) as Pay[]);
+
+          const { data: student, error: studentError } = await supabase
+            .from("students")
+            .select("class_id")
+            .eq("id", childId)
+            .eq("school_id", schoolId)
+            .single();
+
+          if (studentError) throw studentError;
+          if (!active || requestId.current !== currentRequest) return;
+
+          const classId = student?.class_id ?? null;
           setDue(
             (
-              (s.data ?? []) as {
+              (feeResult.data ?? []) as {
                 name: string;
                 amount: number;
                 class_id: string | null;
               }[]
             )
-              .filter((f) => f.class_id === null || f.class_id === classId)
-              .map((f) => ({ name: f.name, amount: Number(f.amount) })),
+              .filter((fee) => fee.class_id === null || fee.class_id === classId)
+              .map((fee) => ({
+                name: fee.name,
+                amount: Number(fee.amount),
+              })),
           );
         } else {
           setSession("");
           setPays([]);
           setDue([]);
         }
-        void child;
       } catch {
-        setError("Could not load records. Please try again.");
+        if (!active || requestId.current !== currentRequest) return;
+        setAtt([]);
+        setResults([]);
+        setPays([]);
+        setDue([]);
+        setSession("");
+        setError("Could not load this child's records. Please try again.");
+      } finally {
+        if (active && requestId.current === currentRequest) setLoading(false);
       }
-      setLoading(false);
     })();
-  }, [childId, children, schoolId, supabase]);
 
-  if (children === null)
+    return () => {
+      active = false;
+    };
+  }, [childId, schoolId, supabase]);
+
+  if (children === null) {
     return (
       <p className="student-table-message">
-        <Loader2 className="spin" size={18} /> Loading…
+        <Loader2 className="spin" size={18} /> Loading your children…
       </p>
     );
-  if (children.length === 0)
+  }
+
+  if (initialError) {
+    return (
+      <div className="admin-panel guardian-form">
+        <div className="student-error" role="alert">
+          <AlertCircle size={17} />
+          {initialError}
+        </div>
+      </div>
+    );
+  }
+
+  if (children.length === 0) {
     return (
       <div className="admin-panel guardian-form">
         <p>
@@ -150,16 +223,17 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
         </p>
       </div>
     );
+  }
 
   const attended = att.filter(
-    (a) => a.status === "present" || a.status === "late",
+    (record) => record.status === "present" || record.status === "late",
   ).length;
-  const totalDue = due.reduce((t, f) => t + f.amount, 0),
-    paid = pays.reduce((t, p) => t + Number(p.amount), 0);
+  const totalDue = due.reduce((total, fee) => total + fee.amount, 0);
+  const paid = pays.reduce((total, payment) => total + Number(payment.amount), 0);
   const terms = [
     ...new Set(
-      results.map((r) =>
-        `${r.terms?.academic_sessions?.name ?? ""} ${r.terms?.name ?? ""}`.trim(),
+      results.map((result) =>
+        `${result.terms?.academic_sessions?.name ?? ""} ${result.terms?.name ?? ""}`.trim(),
       ),
     ),
   ];
@@ -167,29 +241,33 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {children.length > 1 && (
-        <div className="child-switch">
-          {children.map((c) => (
+        <div className="child-switch" aria-label="Choose a child">
+          {children.map((child) => (
             <button
-              key={c.id}
+              key={child.id}
+              type="button"
               className={
-                c.id === childId ? "admin-primary-button" : "export-button"
+                child.id === childId ? "admin-primary-button" : "export-button"
               }
-              onClick={() => setChildId(c.id)}
+              aria-pressed={child.id === childId}
+              onClick={() => setChildId(child.id)}
             >
-              {c.first_name} {c.last_name}
+              {child.first_name} {child.last_name}
             </button>
           ))}
         </div>
       )}
+
       {error && (
         <div className="student-error" role="alert">
           <AlertCircle size={17} />
           {error}
         </div>
       )}
+
       {loading ? (
         <p className="student-table-message">
-          <Loader2 className="spin" size={18} /> Loading…
+          <Loader2 className="spin" size={18} /> Loading records…
         </p>
       ) : (
         <>
@@ -197,7 +275,7 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
             <article>
               <span>Class</span>
               <strong style={{ fontSize: 18 }}>
-                {children.find((c) => c.id === childId)?.classes?.name ?? "—"}
+                {children.find((child) => child.id === childId)?.classes?.name ?? "—"}
               </strong>
             </article>
             <article>
@@ -210,7 +288,7 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
             </article>
             <article>
               <span>Days absent</span>
-              <strong>{att.filter((a) => a.status === "absent").length}</strong>
+              <strong>{att.filter((record) => record.status === "absent").length}</strong>
             </article>
             <article>
               <span>Fee balance{session ? ` (${session})` : ""}</span>
@@ -223,7 +301,8 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
           <div className="admin-panel">
             <div className="panel-heading">
               <div>
-                <h2>Results</h2>
+                <h2>Published results</h2>
+                <p>Only results released by the school are shown here.</p>
               </div>
             </div>
             {terms.length === 0 ? (
@@ -256,19 +335,16 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
                     <tbody>
                       {results
                         .filter(
-                          (r) =>
-                            `${r.terms?.academic_sessions?.name ?? ""} ${r.terms?.name ?? ""}`.trim() ===
-                            term,
+                          (result) =>
+                            `${result.terms?.academic_sessions?.name ?? ""} ${result.terms?.name ?? ""}`.trim() === term,
                         )
-                        .map((r, i) => (
-                          <tr key={i}>
-                            <td>
-                              <b>{r.subjects?.name ?? "—"}</b>
-                            </td>
-                            <td>{r.ca_score ?? "—"}</td>
-                            <td>{r.exam_score ?? "—"}</td>
-                            <td>{r.total}</td>
-                            <td>{gradeFor(Number(r.total)).grade}</td>
+                        .map((result, index) => (
+                          <tr key={`${term}-${result.subjects?.name ?? "subject"}-${index}`}>
+                            <td><b>{result.subjects?.name ?? "—"}</b></td>
+                            <td>{result.ca_score ?? "—"}</td>
+                            <td>{result.exam_score ?? "—"}</td>
+                            <td>{result.total}</td>
+                            <td>{gradeFor(Number(result.total)).grade}</td>
                           </tr>
                         ))}
                     </tbody>
@@ -307,14 +383,12 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
                       </td>
                     </tr>
                   ) : (
-                    pays.map((p, i) => (
-                      <tr key={i}>
-                        <td>{p.paid_on}</td>
-                        <td>{naira(Number(p.amount))}</td>
-                        <td style={{ textTransform: "capitalize" }}>
-                          {p.method}
-                        </td>
-                        <td>{p.reference || "—"}</td>
+                    pays.map((payment, index) => (
+                      <tr key={`${payment.paid_on}-${payment.reference ?? index}`}>
+                        <td>{payment.paid_on}</td>
+                        <td>{naira(Number(payment.amount))}</td>
+                        <td style={{ textTransform: "capitalize" }}>{payment.method}</td>
+                        <td>{payment.reference || "—"}</td>
                       </tr>
                     ))
                   )}
@@ -327,6 +401,7 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
             <div className="panel-heading">
               <div>
                 <h2>Recent attendance</h2>
+                <p>Showing the latest 20 attendance records.</p>
               </div>
             </div>
             <div className="student-table-wrap">
@@ -345,12 +420,10 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
                       </td>
                     </tr>
                   ) : (
-                    att.slice(0, 20).map((a) => (
-                      <tr key={a.attendance_date}>
-                        <td>{a.attendance_date}</td>
-                        <td style={{ textTransform: "capitalize" }}>
-                          {a.status}
-                        </td>
+                    att.slice(0, 20).map((record) => (
+                      <tr key={record.attendance_date}>
+                        <td>{record.attendance_date}</td>
+                        <td style={{ textTransform: "capitalize" }}>{record.status}</td>
                       </tr>
                     ))
                   )}

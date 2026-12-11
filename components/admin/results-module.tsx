@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Loader2, Save } from "lucide-react";
+import { AlertCircle, Loader2, Save, Eye, EyeOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { gradeFor } from "@/lib/format";
 
@@ -40,6 +40,9 @@ export default function ResultsModule({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [resultCount, setResultCount] = useState(0);
+  const [publishedCount, setPublishedCount] = useState(0);
+  const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -139,6 +142,9 @@ export default function ResultsModule({
   const loadGrid = useCallback(async () => {
     if (!classId || !subjectId || !termId) {
       setStudents([]);
+      setResultCount(0);
+      setPublishedCount(0);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -154,7 +160,7 @@ export default function ResultsModule({
         .order("last_name"),
       supabase
         .from("results")
-        .select("student_id, ca_score, exam_score")
+        .select("student_id, ca_score, exam_score, is_published")
         .eq("school_id", schoolId)
         .eq("class_id", classId)
         .eq("subject_id", subjectId)
@@ -165,9 +171,15 @@ export default function ResultsModule({
       setLoading(false);
       return;
     }
-    const existing = new Map(
-      (r.data ?? []).map((x) => [x.student_id as string, x]),
-    );
+    const existingRows = (r.data ?? []) as {
+      student_id: string;
+      ca_score: number | null;
+      exam_score: number | null;
+      is_published: boolean;
+    }[];
+    const existing = new Map(existingRows.map((x) => [x.student_id, x]));
+    setResultCount(existingRows.length);
+    setPublishedCount(existingRows.filter((x) => x.is_published).length);
     const rows = (s.data ?? []) as StudentRow[];
     setStudents(rows);
     setScores(
@@ -221,6 +233,8 @@ export default function ResultsModule({
         term_id: termId,
         ca_score: ca,
         exam_score: exam,
+        // Any score edit withdraws this result set until an administrator reviews it again.
+        is_published: false,
       });
     }
     if (payload.length === 0) {
@@ -239,11 +253,50 @@ export default function ResultsModule({
           ? "You do not have permission to enter results for this subject."
           : "Could not save results. Please try again.",
       );
-    else
+    else {
+      setPublishedCount(0);
+      setResultCount(payload.length);
       setNotice(
-        `Saved results for ${payload.length} student${payload.length === 1 ? "" : "s"}.`,
+        `Saved results for ${payload.length} student${payload.length === 1 ? "" : "s"}. They are not visible to parents until published.`,
       );
+    }
     setSaving(false);
+  };
+
+  const setPublication = async (publish: boolean) => {
+    if (publishing || !classId || !subjectId || !termId || resultCount === 0)
+      return;
+    if (
+      publish &&
+      !window.confirm(
+        "Publish these results to the linked parents for this class, subject and term? Parents will be able to view them immediately.",
+      )
+    )
+      return;
+    setPublishing(true);
+    setError("");
+    setNotice("");
+    const { data, error: updateError } = await supabase
+      .from("results")
+      .update({ is_published: publish })
+      .eq("school_id", schoolId)
+      .eq("class_id", classId)
+      .eq("subject_id", subjectId)
+      .eq("term_id", termId)
+      .select("id");
+    if (updateError) {
+      setError("Could not update result publication. Please try again.");
+    } else {
+      const count = data?.length ?? 0;
+      setPublishedCount(publish ? count : 0);
+      setResultCount(count);
+      setNotice(
+        publish
+          ? `${count} result${count === 1 ? "" : "s"} published to parents.`
+          : "Results withdrawn from the parent portal.",
+      );
+    }
+    setPublishing(false);
   };
 
   return (
@@ -313,7 +366,31 @@ export default function ResultsModule({
             )}{" "}
             Save scores
           </button>
+          <button
+            className="export-button"
+            disabled={saving || publishing || resultCount === 0}
+            onClick={() =>
+              void setPublication(publishedCount > 0 ? false : true)
+            }
+            type="button"
+          >
+            {publishing ? (
+              <Loader2 className="spin" size={16} />
+            ) : publishedCount > 0 ? (
+              <EyeOff size={16} />
+            ) : (
+              <Eye size={16} />
+            )}
+            {publishedCount > 0
+              ? "Withdraw from parents"
+              : "Publish to parents"}
+          </button>
         </div>
+        <p className="admin-subtitle" style={{ marginTop: 12 }}>
+          {publishedCount > 0
+            ? `${publishedCount} of ${resultCount} saved results are currently visible to parents.`
+            : `${resultCount} saved results. Parents cannot see these results until you publish them.`}
+        </p>
       </div>
 
       {notice && (
