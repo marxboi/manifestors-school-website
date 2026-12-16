@@ -4,8 +4,11 @@ import { useState } from "react";
 import ParentView from "@/components/portal/parent-view";
 import PasswordForm from "@/components/auth/password-form";
 import Tabs from "@/components/admin/tabs";
+// @ts-ignore CSS side-effect imports are handled by Next.js.
 import "../admin/admin.css";
+// @ts-ignore CSS side-effect imports are handled by Next.js.
 import "../admin/modules.css";
+// @ts-ignore CSS side-effect imports are handled by Next.js.
 import "../admin/login/login.css";
 
 export default function PortalClient({

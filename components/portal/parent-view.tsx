@@ -9,6 +9,7 @@ type Child = {
   id: string;
   first_name: string;
   last_name: string;
+  other_names: string | null;
   admission_number: string;
   classes: { name: string } | null;
 };
@@ -47,7 +48,9 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
     (async () => {
       const { data, error: queryError } = await supabase
         .from("students")
-        .select("id, first_name, last_name, admission_number, classes(name)")
+        .select(
+          "id, first_name, last_name, other_names, admission_number, classes(name)",
+        )
         .eq("school_id", schoolId)
         .order("first_name");
 
@@ -101,22 +104,24 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
         if (sessionError) throw sessionError;
 
         const [attendanceRows, resultRows] = await Promise.all([
-          fetchAll<Att>((from, to) =>
-            supabase
-              .from("attendance_records")
-              .select("attendance_date, status")
-              .eq("student_id", childId)
-              .order("attendance_date", { ascending: false })
-              .range(from, to) as never,
+          fetchAll<Att>(
+            (from, to) =>
+              supabase
+                .from("attendance_records")
+                .select("attendance_date, status")
+                .eq("student_id", childId)
+                .order("attendance_date", { ascending: false })
+                .range(from, to) as never,
           ),
-          fetchAll<Res>((from, to) =>
-            supabase
-              .from("results")
-              .select(
-                "ca_score, exam_score, total, subjects(name), terms(name, academic_sessions(name))",
-              )
-              .eq("student_id", childId)
-              .range(from, to) as never,
+          fetchAll<Res>(
+            (from, to) =>
+              supabase
+                .from("results")
+                .select(
+                  "ca_score, exam_score, total, subjects(name), terms(name, academic_sessions(name))",
+                )
+                .eq("student_id", childId)
+                .range(from, to) as never,
           ),
         ]);
 
@@ -166,7 +171,9 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
                 class_id: string | null;
               }[]
             )
-              .filter((fee) => fee.class_id === null || fee.class_id === classId)
+              .filter(
+                (fee) => fee.class_id === null || fee.class_id === classId,
+              )
               .map((fee) => ({
                 name: fee.name,
                 amount: Number(fee.amount),
@@ -225,11 +232,16 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
     );
   }
 
+  const selectedChild = children.find((child) => child.id === childId);
+
   const attended = att.filter(
     (record) => record.status === "present" || record.status === "late",
   ).length;
   const totalDue = due.reduce((total, fee) => total + fee.amount, 0);
-  const paid = pays.reduce((total, payment) => total + Number(payment.amount), 0);
+  const paid = pays.reduce(
+    (total, payment) => total + Number(payment.amount),
+    0,
+  );
   const terms = [
     ...new Set(
       results.map((result) =>
@@ -265,6 +277,42 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
         </div>
       )}
 
+      {selectedChild && (
+        <div className="admin-panel guardian-form">
+          <div className="panel-heading">
+            <div>
+              <h2>Child profile</h2>
+              <p>Student information linked to your parent account.</p>
+            </div>
+          </div>
+
+          <div className="classes-summary">
+            <article>
+              <span>Student name</span>
+              <strong>
+                {[
+                  selectedChild.first_name,
+                  selectedChild.other_names,
+                  selectedChild.last_name,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              </strong>
+            </article>
+
+            <article>
+              <span>Admission number</span>
+              <strong>{selectedChild.admission_number}</strong>
+            </article>
+
+            <article>
+              <span>Class</span>
+              <strong>{selectedChild.classes?.name ?? "Not assigned"}</strong>
+            </article>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <p className="student-table-message">
           <Loader2 className="spin" size={18} /> Loading records…
@@ -275,7 +323,8 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
             <article>
               <span>Class</span>
               <strong style={{ fontSize: 18 }}>
-                {children.find((child) => child.id === childId)?.classes?.name ?? "—"}
+                {children.find((child) => child.id === childId)?.classes
+                  ?.name ?? "—"}
               </strong>
             </article>
             <article>
@@ -288,7 +337,9 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
             </article>
             <article>
               <span>Days absent</span>
-              <strong>{att.filter((record) => record.status === "absent").length}</strong>
+              <strong>
+                {att.filter((record) => record.status === "absent").length}
+              </strong>
             </article>
             <article>
               <span>Fee balance{session ? ` (${session})` : ""}</span>
@@ -336,11 +387,16 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
                       {results
                         .filter(
                           (result) =>
-                            `${result.terms?.academic_sessions?.name ?? ""} ${result.terms?.name ?? ""}`.trim() === term,
+                            `${result.terms?.academic_sessions?.name ?? ""} ${result.terms?.name ?? ""}`.trim() ===
+                            term,
                         )
                         .map((result, index) => (
-                          <tr key={`${term}-${result.subjects?.name ?? "subject"}-${index}`}>
-                            <td><b>{result.subjects?.name ?? "—"}</b></td>
+                          <tr
+                            key={`${term}-${result.subjects?.name ?? "subject"}-${index}`}
+                          >
+                            <td>
+                              <b>{result.subjects?.name ?? "—"}</b>
+                            </td>
                             <td>{result.ca_score ?? "—"}</td>
                             <td>{result.exam_score ?? "—"}</td>
                             <td>{result.total}</td>
@@ -384,10 +440,14 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
                     </tr>
                   ) : (
                     pays.map((payment, index) => (
-                      <tr key={`${payment.paid_on}-${payment.reference ?? index}`}>
+                      <tr
+                        key={`${payment.paid_on}-${payment.reference ?? index}`}
+                      >
                         <td>{payment.paid_on}</td>
                         <td>{naira(Number(payment.amount))}</td>
-                        <td style={{ textTransform: "capitalize" }}>{payment.method}</td>
+                        <td style={{ textTransform: "capitalize" }}>
+                          {payment.method}
+                        </td>
                         <td>{payment.reference || "—"}</td>
                       </tr>
                     ))
@@ -423,7 +483,9 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
                     att.slice(0, 20).map((record) => (
                       <tr key={record.attendance_date}>
                         <td>{record.attendance_date}</td>
-                        <td style={{ textTransform: "capitalize" }}>{record.status}</td>
+                        <td style={{ textTransform: "capitalize" }}>
+                          {record.status}
+                        </td>
                       </tr>
                     ))
                   )}
