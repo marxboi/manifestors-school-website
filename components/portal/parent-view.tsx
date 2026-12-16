@@ -412,12 +412,43 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
 
           <div className="admin-panel">
             <div className="panel-heading">
+              <h3 style={{ margin: "16px 0 10px" }}>Fee breakdown</h3>
+
+              <div className="student-table-wrap">
+                <table className="student-table">
+                  <thead>
+                    <tr>
+                      <th>FEE DESCRIPTION</th>
+                      <th>AMOUNT</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {due.length === 0 ? (
+                      <tr>
+                        <td colSpan={2} className="student-table-message">
+                          {session
+                            ? "No fees have been assigned to this student for the current session."
+                            : "Fee information will appear when the school sets a current academic session."}
+                        </td>
+                      </tr>
+                    ) : (
+                      due.map((fee, index) => (
+                        <tr key={`${fee.name}-${index}`}>
+                          <td>{fee.name}</td>
+                          <td>{naira(fee.amount)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
               <div>
                 <h2>Fees{session ? ` — ${session}` : ""}</h2>
                 <p>
                   {session
-                    ? `Due ${naira(totalDue)} · Paid ${naira(paid)}`
-                    : "No current session."}
+                    ? `Total due: ${naira(totalDue)} · Paid: ${naira(paid)} · Outstanding: ${naira(Math.max(0, totalDue - paid))}`
+                    : "No current session. Please contact the school office."}
                 </p>
               </div>
             </div>
