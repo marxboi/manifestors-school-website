@@ -1386,3 +1386,54 @@
     padding: 12px;
   }
 }
+
+/* Manifestors School crest watermark — admin and parent dashboards */
+.admin-shell,
+.portal-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.admin-shell::before,
+.portal-shell::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+
+  width: min(560px, 48vw);
+  aspect-ratio: 1 / 1;
+
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+
+  background-image: url("/images/manifestors-crest.svg");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+
+  opacity: 0.045;
+}
+
+/* Keep dashboard content above the watermark */
+.admin-main,
+.portal-top,
+.portal-body {
+  position: relative;
+}
+
+/* Smaller watermark on tablets and phones */
+@media (max-width: 760px) {
+  .admin-shell::before,
+  .portal-shell::before {
+    width: 78vw;
+    max-width: 360px;
+    left: 50%;
+    right: auto;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    opacity: 0.035;
+  }
+}

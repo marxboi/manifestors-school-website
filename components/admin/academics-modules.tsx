@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import CrudModule from "./crud-module";
 import { createClient } from "@/lib/supabase/client";
 import type { FieldDef } from "@/lib/validation";
+import { ACADEMIC_TERM_NAMES } from "@/lib/academic-terms";
 
 export function SubjectsModule({ schoolId }: { schoolId: string }) {
   const fields: FieldDef[] = [
@@ -196,7 +197,7 @@ export function TermsModule({ schoolId }: { schoolId: string }) {
       type: "select",
       required: true,
       defaultFirst: true,
-      options: ["First Term", "Second Term", "Third Term"].map((t) => ({
+      options: ACADEMIC_TERM_NAMES.map((t) => ({
         value: t,
         label: t,
       })),
@@ -211,9 +212,12 @@ export function TermsModule({ schoolId }: { schoolId: string }) {
       title="Terms"
       singular="Term"
       kicker="ACADEMICS"
+      subtitle="Each session includes First, Second and Third Terms. Set their dates and choose the current term here."
       select="id, school_id, session_id, name, starts_on, ends_on, is_current, academic_sessions(name)"
       order={{ column: "created_at", ascending: false }}
       fields={fields}
+      showAdd={false}
+      canDelete={false}
       uniqueMessage="That term already exists for the session."
       lookups={{
         sessions: {

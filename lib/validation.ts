@@ -131,6 +131,7 @@ export type FieldDef = {
   placeholder?: string;
   options?: { value: string; label: string }[];
   optionsFrom?: string; // key of a lookup defined by the module
+  dependsOn?: string;
   defaultFirst?: boolean; // preselect the first option
   pattern?: RegExp;
   patternMessage?: string;

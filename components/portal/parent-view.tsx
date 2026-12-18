@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAll, gradeFor, naira } from "@/lib/format";
+import { appliesToCurrentTerm } from "@/lib/academic-terms";
 
 type Child = {
   id: string;
@@ -26,6 +27,20 @@ type Pay = {
   paid_on: string;
   method: string;
   reference: string | null;
+  structure_id: string | null;
+};
+
+type Fee = {
+  id: string;
+  name: string;
+  amount: number;
+  class_id: string | null;
+  term_id: string | null;
+};
+
+type FeeBalance = Fee & {
+  paid: number;
+  outstanding: number;
 };
 
 export default function ParentView({ schoolId }: { schoolId: string }) {
@@ -37,10 +52,14 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
   const [att, setAtt] = useState<Att[]>([]);
   const [results, setResults] = useState<Res[]>([]);
   const [pays, setPays] = useState<Pay[]>([]);
-  const [due, setDue] = useState<{ name: string; amount: number }[]>([]);
+  const [due, setDue] = useState<FeeBalance[]>([]);
+  const [selectedFeeId, setSelectedFeeId] = useState("");
   const [session, setSession] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
 
   // RLS on students limits this list to children explicitly linked to this parent.
   useEffect(() => {
@@ -131,22 +150,33 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
         setResults(resultRows);
 
         if (currentSession) {
-          const [paymentResult, feeResult] = await Promise.all([
+          const [paymentResult, feeResult, termResult] = await Promise.all([
             supabase
               .from("fee_payments")
-              .select("amount, paid_on, method, reference")
+              .select("amount, paid_on, method, reference, structure_id")
               .eq("student_id", childId)
               .eq("session_id", currentSession.id)
               .order("paid_on", { ascending: false }),
+
             supabase
               .from("fee_structures")
-              .select("name, amount, class_id")
+              .select("id, name, amount, class_id, term_id")
+              .eq("school_id", schoolId)
               .eq("session_id", currentSession.id),
+
+            supabase
+              .from("terms")
+              .select("id")
+              .eq("school_id", schoolId)
+              .eq("session_id", currentSession.id)
+              .eq("is_current", true)
+              .maybeSingle(),
           ]);
 
-          if (paymentResult.error || feeResult.error) {
-            throw paymentResult.error ?? feeResult.error;
+          if (paymentResult.error || feeResult.error || termResult.error) {
+            throw paymentResult.error ?? feeResult.error ?? termResult.error;
           }
+
           if (!active || requestId.current !== currentRequest) return;
 
           setSession(currentSession.name);
@@ -160,29 +190,55 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
             .single();
 
           if (studentError) throw studentError;
+
           if (!active || requestId.current !== currentRequest) return;
 
           const classId = student?.class_id ?? null;
-          setDue(
-            (
-              (feeResult.data ?? []) as {
-                name: string;
-                amount: number;
-                class_id: string | null;
-              }[]
+          const currentTermId = termResult.data?.id ?? null;
+
+          const applicableFees = ((feeResult.data ?? []) as Fee[])
+            .filter(
+              (fee) =>
+                (fee.class_id === null || fee.class_id === classId) &&
+                appliesToCurrentTerm(fee.term_id, currentTermId),
             )
-              .filter(
-                (fee) => fee.class_id === null || fee.class_id === classId,
-              )
-              .map((fee) => ({
-                name: fee.name,
-                amount: Number(fee.amount),
-              })),
-          );
+            .map((fee) => ({
+              ...fee,
+              amount: Number(fee.amount),
+            }));
+
+          const paymentRows = (paymentResult.data ?? []) as Pay[];
+
+          const feeBalances: FeeBalance[] = applicableFees.map((fee) => {
+            const feePaid = paymentRows
+              .filter((payment) => payment.structure_id === fee.id)
+              .reduce((total, payment) => total + Number(payment.amount), 0);
+
+            return {
+              ...fee,
+              paid: feePaid,
+              outstanding: Math.max(0, fee.amount - feePaid),
+            };
+          });
+
+          setDue(feeBalances);
+
+          setSelectedFeeId((current) => {
+            const existing = feeBalances.find(
+              (fee) => fee.id === current && fee.outstanding > 0,
+            );
+
+            return (
+              existing?.id ??
+              feeBalances.find((fee) => fee.outstanding > 0)?.id ??
+              ""
+            );
+          });
         } else {
           setSession("");
           setPays([]);
           setDue([]);
+          setSelectedFeeId("");
         }
       } catch {
         if (!active || requestId.current !== currentRequest) return;
@@ -238,10 +294,76 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
     (record) => record.status === "present" || record.status === "late",
   ).length;
   const totalDue = due.reduce((total, fee) => total + fee.amount, 0);
-  const paid = pays.reduce(
-    (total, payment) => total + Number(payment.amount),
-    0,
-  );
+
+  const paid = due.reduce((total, fee) => total + fee.paid, 0);
+
+  const outstanding = due.reduce((total, fee) => total + fee.outstanding, 0);
+
+  const selectedFee = due.find((fee) => fee.id === selectedFeeId);
+  const payableFees = due.filter((fee) => fee.outstanding > 0);
+  const canPay =
+    Boolean(session) &&
+    Boolean(selectedFee) &&
+    (selectedFee?.outstanding ?? 0) > 0 &&
+    !paymentBusy;
+
+  const unallocatedPayments = pays.filter((payment) => !payment.structure_id);
+
+  async function handlePayFees() {
+    setPaymentError("");
+
+    if (!childId || !session || !selectedFee) {
+      setPaymentError("Please select a fee to pay.");
+      return;
+    }
+    const amount = Number(paymentAmount);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setPaymentError("Enter a valid payment amount.");
+      return;
+    }
+
+    if (amount > selectedFee.outstanding) {
+      setPaymentError("Amount exceeds this fee's outstanding balance.");
+      return;
+    }
+
+    setPaymentBusy(true);
+
+    try {
+      const response = await fetch("/api/payments/paystack/initialize", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          studentId: childId,
+          structureId: selectedFee.id,
+          amount: amount.toFixed(2),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not initialize payment.");
+      }
+
+      if (!data.authorizationUrl) {
+        throw new Error("Payment gateway returned an invalid checkout link.");
+      }
+
+      window.location.assign(data.authorizationUrl);
+    } catch (error) {
+      setPaymentError(
+        error instanceof Error
+          ? error.message
+          : "Payment could not be started.",
+      );
+
+      setPaymentBusy(false);
+    }
+  }
   const terms = [
     ...new Set(
       results.map((result) =>
@@ -412,44 +534,158 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
 
           <div className="admin-panel">
             <div className="panel-heading">
-              <h3 style={{ margin: "16px 0 10px" }}>Fee breakdown</h3>
-
-              <div className="student-table-wrap">
-                <table className="student-table">
-                  <thead>
-                    <tr>
-                      <th>FEE DESCRIPTION</th>
-                      <th>AMOUNT</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {due.length === 0 ? (
-                      <tr>
-                        <td colSpan={2} className="student-table-message">
-                          {session
-                            ? "No fees have been assigned to this student for the current session."
-                            : "Fee information will appear when the school sets a current academic session."}
-                        </td>
-                      </tr>
-                    ) : (
-                      due.map((fee, index) => (
-                        <tr key={`${fee.name}-${index}`}>
-                          <td>{fee.name}</td>
-                          <td>{naira(fee.amount)}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
               <div>
-                <h2>Fees{session ? ` — ${session}` : ""}</h2>
+                <h2>Fee breakdown</h2>
                 <p>
                   {session
-                    ? `Total due: ${naira(totalDue)} · Paid: ${naira(paid)} · Outstanding: ${naira(Math.max(0, totalDue - paid))}`
-                    : "No current session. Please contact the school office."}
+                    ? `Your child's fees for ${session}.`
+                    : "No current academic session."}
                 </p>
+              </div>
+            </div>
+
+            {unallocatedPayments.length > 0 && (
+              <div className="student-error" role="alert">
+                <AlertCircle size={17} />
+                Some previous payments have not been assigned to specific fees.
+                Please contact the school office to reconcile these records.
+              </div>
+            )}
+
+            <div className="student-table-wrap">
+              <table className="student-table">
+                <thead>
+                  <tr>
+                    <th>FEE DESCRIPTION</th>
+                    <th>TOTAL</th>
+                    <th>PAID</th>
+                    <th>BALANCE</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {due.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="student-table-message">
+                        {session
+                          ? "No fees have been assigned to this student."
+                          : "Fee information will appear when the school sets a current academic session."}
+                      </td>
+                    </tr>
+                  ) : (
+                    due.map((fee) => (
+                      <tr key={fee.id}>
+                        <td>{fee.name}</td>
+                        <td>{naira(fee.amount)}</td>
+                        <td>{naira(fee.paid)}</td>
+                        <td>{naira(fee.outstanding)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ padding: "16px 0" }}>
+              <div className="classes-summary">
+                <article>
+                  <span>Total fees</span>
+                  <strong>{naira(totalDue)}</strong>
+                </article>
+                <article>
+                  <span>Already paid</span>
+                  <strong>{naira(paid)}</strong>
+                </article>
+                <article>
+                  <span>Outstanding balance</span>
+                  <strong>{naira(outstanding)}</strong>
+                </article>
+              </div>
+
+              <div style={{ marginTop: 20, maxWidth: 420 }}>
+                {!session ? (
+                  <p role="status">
+                    Online payments will be available when the school sets a
+                    current academic session.
+                  </p>
+                ) : payableFees.length === 0 ? (
+                  <p role="status">
+                    {due.length === 0
+                      ? "No fees have been assigned for this session. Contact the school office if you expected a fee balance."
+                      : "There are no outstanding fees to pay."}
+                  </p>
+                ) : (
+                  <>
+                    <label
+                      htmlFor="parent-fee-selection"
+                      style={{ display: "block", marginBottom: 8 }}
+                    >
+                      Select fee to pay
+                    </label>
+                    <select
+                      id="parent-fee-selection"
+                      value={selectedFeeId}
+                      onChange={(event) => {
+                        setSelectedFeeId(event.target.value);
+                        setPaymentAmount("");
+                        setPaymentError("");
+                      }}
+                      disabled={paymentBusy}
+                    >
+                      <option value="">Choose a fee</option>
+                      {payableFees.map((fee) => (
+                        <option key={fee.id} value={fee.id}>
+                          {fee.name} — Balance: {naira(fee.outstanding)}
+                        </option>
+                      ))}
+                    </select>
+
+                    {selectedFee && (
+                      <p style={{ marginTop: 10 }}>
+                        Outstanding for {selectedFee.name}:{" "}
+                        <strong>{naira(selectedFee.outstanding)}</strong>
+                      </p>
+                    )}
+
+                    <label
+                      htmlFor="parent-payment-amount"
+                      style={{
+                        display: "block",
+                        marginTop: 16,
+                        marginBottom: 8,
+                      }}
+                    >
+                      Amount to pay (₦)
+                    </label>
+                    <input
+                      id="parent-payment-amount"
+                      type="number"
+                      inputMode="decimal"
+                      min="1"
+                      max={selectedFee?.outstanding ?? 0}
+                      step="0.01"
+                      value={paymentAmount}
+                      onChange={(event) => setPaymentAmount(event.target.value)}
+                      placeholder="Enter payment amount"
+                      disabled={paymentBusy || !selectedFee}
+                    />
+                  </>
+                )}
+
+                {paymentError && (
+                  <p role="alert" className="student-error">
+                    {paymentError}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  className="admin-primary-button"
+                  onClick={handlePayFees}
+                  disabled={!canPay}
+                  style={{ marginTop: 12 }}
+                >
+                  {paymentBusy ? "Preparing payment..." : "Pay selected fee"}
+                </button>
               </div>
             </div>
             <div className="student-table-wrap">

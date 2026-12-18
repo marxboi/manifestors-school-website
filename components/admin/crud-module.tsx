@@ -26,9 +26,11 @@ export type Lookup = {
   table: string;
   select: string;
   label: (row: Row) => string;
+  parentValue?: (row: Row) => string;
   order?: { column: string; ascending: boolean };
   filter?: (query: any) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
+type LookupOption = { value: string; label: string; parentValue?: string };
 export type Column = { label: string; render: (row: Row) => ReactNode };
 
 type Props = {
@@ -37,6 +39,7 @@ type Props = {
   title: string;
   singular: string;
   kicker?: string;
+  showAdd?: boolean;
   subtitle?: string;
   select: string;
   order?: { column: string; ascending: boolean };
@@ -67,12 +70,11 @@ export default function CrudModule(props: Props) {
     fields,
     columns,
     lookups = {},
+    showAdd = true,
   } = props;
   const supabase = useMemo(() => createClient(), []);
   const [rows, setRows] = useState<Row[]>([]);
-  const [options, setOptions] = useState<
-    Record<string, { value: string; label: string }[]>
-  >({});
+  const [options, setOptions] = useState<Record<string, LookupOption[]>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -115,11 +117,12 @@ export default function CrudModule(props: Props) {
     } else {
       setRows((main.data ?? []) as unknown as Row[]);
     }
-    const next: Record<string, { value: string; label: string }[]> = {};
+    const next: Record<string, LookupOption[]> = {};
     lookupEntries.forEach(([key, l], i) => {
       next[key] = ((looked[i].data ?? []) as unknown as Row[]).map((r) => ({
         value: r.id,
         label: l.label(r),
+        parentValue: l.parentValue?.(r),
       }));
     });
     setOptions(next);
@@ -131,8 +134,14 @@ export default function CrudModule(props: Props) {
     void load();
   }, [load]);
 
-  const optionsFor = (f: FieldDef) =>
-    f.options ? f.options : (options[f.optionsFrom ?? ""] ?? []);
+  const optionsFor = (f: FieldDef) => {
+    const available: LookupOption[] =
+      f.options ?? options[f.optionsFrom ?? ""] ?? [];
+    if (!f.dependsOn) return available;
+
+    const selectedParent = String(values[f.dependsOn] ?? "");
+    return available.filter((option) => ("parentValue" in option ? option.parentValue === selectedParent : true));
+  };
 
   const emptyValues = () => {
     const v: Record<string, string | boolean> = {};
@@ -186,8 +195,12 @@ export default function CrudModule(props: Props) {
     setSaving(true);
     setError("");
     const optionValues: Record<string, string[]> = {};
-    for (const [k, list] of Object.entries(options))
-      optionValues[k] = list.map((o) => o.value);
+    for (const field of fields) {
+      if (field.optionsFrom)
+        optionValues[field.optionsFrom] = optionsFor(field).map(
+          (option) => option.value,
+        );
+    }
     const checked = validateFields(fields, values, optionValues);
     if (!checked.ok) {
       setError(checked.error);
@@ -273,9 +286,12 @@ export default function CrudModule(props: Props) {
           <h1>{title}</h1>
           {props.subtitle && <p className="admin-subtitle">{props.subtitle}</p>}
         </div>
-        <button className="admin-primary-button" onClick={openCreate}>
-          <Plus size={17} /> {props.addLabel ?? `Add ${singular.toLowerCase()}`}
-        </button>
+        {props.showAdd !== false && (
+          <button className="admin-primary-button" onClick={openCreate}>
+            <Plus size={17} />{" "}
+            {props.addLabel ?? `Add ${singular.toLowerCase()}`}
+          </button>
+        )}
       </div>
 
       {notice && (
@@ -299,6 +315,7 @@ export default function CrudModule(props: Props) {
             </p>
           </div>
           <button
+            type="button"
             className="export-button"
             onClick={() => void load()}
             disabled={loading}
@@ -421,9 +438,17 @@ export default function CrudModule(props: Props) {
                   {f.type === "select" ? (
                     <select
                       value={String(values[f.name] ?? "")}
-                      onChange={(e) =>
-                        setValues({ ...values, [f.name]: e.target.value })
-                      }
+                      onChange={(e) => {
+                        const nextValues = {
+                          ...values,
+                          [f.name]: e.target.value,
+                        };
+                        for (const dependentField of fields) {
+                          if (dependentField.dependsOn === f.name)
+                            nextValues[dependentField.name] = "";
+                        }
+                        setValues(nextValues);
+                      }}
                       required={f.required}
                     >
                       <option value="">
