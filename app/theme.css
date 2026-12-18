@@ -378,12 +378,20 @@ html[data-theme="dark"] .portal-shell::before {
   font: inherit;
   font-size: 13px;
   font-weight: 700;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   transition:
     background-color 160ms ease,
     border-color 160ms ease,
     color 160ms ease,
     transform 160ms ease;
+}
+
+.theme-toggle.is-dragging {
+  cursor: grabbing;
+  transform: none;
+  transition: none;
 }
 
 .theme-toggle svg {

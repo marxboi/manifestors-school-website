@@ -126,19 +126,44 @@ export async function GET(
 
     let feeDescription = "General payment — not allocated to a specific fee";
 
+    let initialFeeAmount: number | null = null;
+    let totalPaidToDate: number | null = null;
+    let outstandingBalance: number | null = null;
+
     if (payment.structure_id) {
       const { data: fee, error: feeError } = await supabase
         .from("fee_structures")
-        .select("name")
+        .select("name, amount")
         .eq("id", payment.structure_id)
         .eq("school_id", payment.school_id)
         .maybeSingle();
 
-      if (feeError) {
+      if (feeError || !fee) {
         return errorResponse("Fee information is unavailable.", 500);
       }
 
-      feeDescription = fee?.name ?? "Recorded school fee payment";
+      feeDescription = fee.name;
+      initialFeeAmount = Number(fee.amount);
+
+      // Calculate all payments recorded against this exact fee.
+      const { data: feePayments, error: paymentsError } = await supabase
+        .from("fee_payments")
+        .select("amount")
+        .eq("school_id", payment.school_id)
+        .eq("student_id", payment.student_id)
+        .eq("session_id", payment.session_id)
+        .eq("structure_id", payment.structure_id);
+
+      if (paymentsError || !feePayments) {
+        return errorResponse("Could not calculate the fee balance.", 500);
+      }
+
+      totalPaidToDate = feePayments.reduce(
+        (total, item) => total + Number(item.amount),
+        0,
+      );
+
+      outstandingBalance = Math.max(0, initialFeeAmount - totalPaidToDate);
     }
 
     let className = "Not available";
@@ -317,6 +342,17 @@ export async function GET(
     y -= 35;
 
     drawRow("Description", feeDescription);
+    if (
+      initialFeeAmount !== null &&
+      totalPaidToDate !== null &&
+      outstandingBalance !== null
+    ) {
+      drawRow("Initial fee amount", formatAmount(initialFeeAmount));
+      drawRow("Total paid to date", formatAmount(totalPaidToDate));
+      drawRow("Outstanding balance", formatAmount(outstandingBalance));
+    } else {
+      drawRow("Fee allocation", "Not allocated");
+    }
 
     // Highlight the actual recorded amount.
     page.drawRectangle({
