@@ -5,6 +5,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAll, gradeFor, naira } from "@/lib/format";
 import { appliesToCurrentTerm } from "@/lib/academic-terms";
+import ReceiptDownloadButton from "@/components/portal/receipt-download-button";
 
 type Child = {
   id: string;
@@ -23,6 +24,7 @@ type Res = {
   terms: { name: string; academic_sessions: { name: string } | null } | null;
 };
 type Pay = {
+  id: string;
   amount: number;
   paid_on: string;
   method: string;
@@ -153,7 +155,7 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
           const [paymentResult, feeResult, termResult] = await Promise.all([
             supabase
               .from("fee_payments")
-              .select("amount, paid_on, method, reference, structure_id")
+              .select("id, amount, paid_on, method, reference, structure_id")
               .eq("student_id", childId)
               .eq("session_id", currentSession.id)
               .order("paid_on", { ascending: false }),
@@ -696,26 +698,33 @@ export default function ParentView({ schoolId }: { schoolId: string }) {
                     <th>AMOUNT</th>
                     <th>METHOD</th>
                     <th>REFERENCE</th>
+                    <th>RECEIPT</th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {pays.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="student-table-message">
+                      <td colSpan={5} className="student-table-message">
                         No payments recorded.
                       </td>
                     </tr>
                   ) : (
-                    pays.map((payment, index) => (
-                      <tr
-                        key={`${payment.paid_on}-${payment.reference ?? index}`}
-                      >
+                    pays.map((payment) => (
+                      <tr key={payment.id}>
                         <td>{payment.paid_on}</td>
+
                         <td>{naira(Number(payment.amount))}</td>
+
                         <td style={{ textTransform: "capitalize" }}>
                           {payment.method}
                         </td>
+
                         <td>{payment.reference || "—"}</td>
+
+                        <td>
+                          <ReceiptDownloadButton paymentId={payment.id} />
+                        </td>
                       </tr>
                     ))
                   )}

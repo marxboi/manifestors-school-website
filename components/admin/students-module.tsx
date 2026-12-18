@@ -16,7 +16,13 @@ import {
   Save,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { csvCell, validateStudent } from "@/lib/validation";
+import {
+  csvCell,
+  isSeniorSecondaryClass,
+  STUDENT_DEPARTMENTS,
+  type StudentDepartment,
+  validateStudent,
+} from "@/lib/validation";
 
 type StudentStatus = "active" | "inactive" | "graduated" | "transferred";
 
@@ -34,6 +40,7 @@ type Student = {
   last_name: string;
   other_names: string | null;
   class_id: string | null;
+  department: StudentDepartment | null;
   date_of_birth: string | null;
   status: StudentStatus;
   created_at: string;
@@ -46,6 +53,7 @@ type StudentForm = {
   last_name: string;
   other_names: string;
   class_id: string;
+  department: string;
   date_of_birth: string;
   status: StudentStatus;
 };
@@ -56,6 +64,7 @@ const emptyForm: StudentForm = {
   last_name: "",
   other_names: "",
   class_id: "",
+  department: "",
   date_of_birth: "",
   status: "active",
 };
@@ -89,7 +98,7 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
       supabase
         .from("students")
         .select(
-          "id, school_id, admission_number, first_name, last_name, other_names, class_id, date_of_birth, status, created_at, classes(name, section)",
+          "id, school_id, admission_number, first_name, last_name, other_names, class_id, department, date_of_birth, status, created_at, classes(name, section)",
         )
         .eq("school_id", schoolId)
         .order("created_at", { ascending: false }),
@@ -134,12 +143,20 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
         !term ||
         name.includes(term) ||
         student.admission_number.toLowerCase().includes(term) ||
-        (student.classes?.name ?? "").toLowerCase().includes(term);
+        (student.classes?.name ?? "").toLowerCase().includes(term) ||
+        (student.department ?? "").toLowerCase().includes(term);
       const matchesStatus =
         statusFilter === "all" || student.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
   }, [students, search, statusFilter]);
+
+  const selectedClass = classes.find(
+    (schoolClass) => schoolClass.id === form.class_id,
+  );
+  const requiresDepartment =
+    selectedClass !== undefined &&
+    isSeniorSecondaryClass(selectedClass.name, selectedClass.section);
 
   const openCreate = () => {
     setEditingStudent(null);
@@ -157,6 +174,7 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
       last_name: student.last_name,
       other_names: student.other_names ?? "",
       class_id: student.class_id ?? "",
+      department: student.department ?? "",
       date_of_birth: student.date_of_birth ?? "",
       status: student.status,
     });
@@ -171,7 +189,22 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
     setError("");
     setNotice("");
 
-    const checked = validateStudent(form);
+    if (form.class_id && !selectedClass) {
+      setError("Could not verify the selected class. Refresh and try again.");
+      setSaving(false);
+      return;
+    }
+
+    if (requiresDepartment && !form.department) {
+      setError("Select a department for this senior secondary student.");
+      setSaving(false);
+      return;
+    }
+
+    const checked = validateStudent({
+      ...form,
+      department: requiresDepartment ? form.department : "",
+    });
     if (!checked.ok) {
       setError(checked.error);
       setSaving(false);
@@ -270,6 +303,7 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
       "Last name",
       "Other names",
       "Class",
+      "Department",
       "Date of birth",
       "Status",
     ];
@@ -279,6 +313,7 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
       student.last_name,
       student.other_names ?? "",
       student.classes?.name ?? "",
+      student.department ?? "",
       student.date_of_birth ?? "",
       statusLabels[student.status],
     ]);
@@ -397,6 +432,7 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
                 <th>STUDENT</th>
                 <th>ADMISSION NO.</th>
                 <th>CLASS</th>
+                <th>DEPARTMENT</th>
                 <th>STATUS</th>
                 <th>ACTIONS</th>
               </tr>
@@ -404,14 +440,14 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="student-table-message">
+                  <td colSpan={6} className="student-table-message">
                     <Loader2 className="spin" size={18} /> Loading student
                     records…
                   </td>
                 </tr>
               ) : filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="student-table-message">
+                  <td colSpan={6} className="student-table-message">
                     {search || statusFilter !== "all"
                       ? "No students match your search or filter."
                       : "No student records yet. Register the first student to get started."}
@@ -436,6 +472,7 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
                     </td>
                     <td>{student.admission_number}</td>
                     <td>{student.classes?.name ?? "Not assigned"}</td>
+                    <td>{student.department ?? "—"}</td>
                     <td>
                       <span className={`status-tag ${student.status}`}>
                         {statusLabels[student.status]}
@@ -551,9 +588,24 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
                 Class
                 <select
                   value={form.class_id}
-                  onChange={(event) =>
-                    setForm({ ...form, class_id: event.target.value })
-                  }
+                  onChange={(event) => {
+                    const classId = event.target.value;
+                    const nextClass = classes.find(
+                      (schoolClass) => schoolClass.id === classId,
+                    );
+                    setForm((current) => ({
+                      ...current,
+                      class_id: classId,
+                      department:
+                        nextClass &&
+                        isSeniorSecondaryClass(
+                          nextClass.name,
+                          nextClass.section,
+                        )
+                          ? current.department
+                          : "",
+                    }));
+                  }}
                 >
                   <option value="">Not assigned</option>
                   {classes.map((schoolClass) => (
@@ -564,6 +616,25 @@ export default function StudentsModule({ schoolId }: { schoolId: string }) {
                   ))}
                 </select>
               </label>
+              {requiresDepartment && (
+                <label>
+                  Department
+                  <select
+                    required
+                    value={form.department}
+                    onChange={(event) =>
+                      setForm({ ...form, department: event.target.value })
+                    }
+                  >
+                    <option value="">Select a department</option>
+                    {STUDENT_DEPARTMENTS.map((department) => (
+                      <option key={department} value={department}>
+                        {department}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 Date of birth
                 <input

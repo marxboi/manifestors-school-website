@@ -382,7 +382,7 @@ export default function ClassesModule({ schoolId }: { schoolId: string }) {
                 Section / level (optional)
                 <input
                   maxLength={80}
-                  placeholder="e.g. Nursery, Primary, Junior Secondary"
+                  placeholder="e.g. Nursery, Primary, Junior Secondary, Senior Secondary"
                   value={form.section}
                   onChange={(event) =>
                     setForm({ ...form, section: event.target.value })

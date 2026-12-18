@@ -49,7 +49,7 @@ export async function POST(request: Request) {
   // 2. Validate the request.
   let body: Record<string, unknown>;
   try {
-    if (Number(request.headers.get("content-length") ?? 0) > 4096)
+    if (Number(request.headers.get("content-length") ?? 0) > 16_384)
       throw new Error("large");
     body = (await request.json()) as Record<string, unknown>;
   } catch {
@@ -59,14 +59,20 @@ export async function POST(request: Request) {
 
   let email = "";
   let fullName = "";
-  let studentId = "";
   let relationship = "Guardian";
 
   email = String(body.email ?? "")
     .trim()
     .toLowerCase();
   fullName = cleanText(body.fullName, 120);
-  studentId = String(body.studentId ?? "");
+  const requestedStudentIds = Array.isArray(body.studentIds)
+    ? body.studentIds
+    : [body.studentId];
+  const studentIds = [
+    ...new Set(
+      (requestedStudentIds as unknown[]).map((id) => String(id ?? "")),
+    ),
+  ];
   relationship = RELATIONSHIPS.includes(String(body.relationship))
     ? String(body.relationship)
     : "Guardian";
@@ -74,21 +80,45 @@ export async function POST(request: Request) {
     !EMAIL.test(email) ||
     email.length > 254 ||
     !fullName ||
-    !UUID.test(studentId)
+    studentIds.length === 0 ||
+    studentIds.length > 100 ||
+    studentIds.some((studentId) => !UUID.test(studentId))
   )
     return json(
       {
-        error: "Enter the parent's name, a valid email and select a student.",
+        error:
+          "Enter the parent's name, a valid email and select one or more students.",
       },
       400,
     );
-  const { data: student } = await admin
+  const { data: students, error: studentsError } = await admin
     .from("students")
     .select("id")
-    .eq("id", studentId)
     .eq("school_id", schoolId)
-    .maybeSingle();
-  if (!student) return json({ error: "Student not found." }, 404);
+    .eq("status", "active")
+    .in("id", studentIds);
+  if (studentsError)
+    return json({ error: "Could not verify the selected students." }, 500);
+  if (!students || students.length !== studentIds.length)
+    return json(
+      { error: "One or more selected students are unavailable." },
+      404,
+    );
+  const { data: existingLinks, error: existingLinksError } = await admin
+    .from("parent_student_links")
+    .select("student_id")
+    .eq("school_id", schoolId)
+    .in("student_id", studentIds);
+  if (existingLinksError)
+    return json({ error: "Could not verify existing parent links." }, 500);
+  if (existingLinks?.length)
+    return json(
+      {
+        error:
+          "One or more selected students are already linked to a parent. Only unlinked students can be added here.",
+      },
+      409,
+    );
 
   // 3. Find or create the login.
   const { data: existing, error: existingError } = await admin
@@ -144,23 +174,27 @@ export async function POST(request: Request) {
     );
   if (memberError) return json({ error: "Could not assign the role." }, 500);
 
-  const { error: linkError } = await admin.from("parent_student_links").upsert(
-    {
-      school_id: schoolId,
-      parent_user_id: userId,
-      student_id: studentId,
-      relationship,
-    },
-    { onConflict: "parent_user_id,student_id", ignoreDuplicates: true },
-  );
+  const { error: linkError } = await admin
+    .from("parent_student_links")
+    .upsert(
+      studentIds.map((studentId) => ({
+        school_id: schoolId,
+        parent_user_id: userId,
+        student_id: studentId,
+        relationship,
+      })),
+      { onConflict: "parent_user_id,student_id", ignoreDuplicates: true },
+    );
   if (linkError)
     return json({ error: "Could not link the parent to the student." }, 500);
 
+  const studentCount = studentIds.length;
+  const linkedText = `${studentCount} student${studentCount === 1 ? "" : "s"}`;
   return json({
     ok: true,
     invited,
     message: invited
-      ? `Invitation sent to ${email}.`
-      : `${email} already has an account and parent access. If the password is unknown, use “Forgot password?” on the parent login page.`,
+      ? `Invitation sent to ${email} and linked to ${linkedText}.`
+      : `${email} already has an account; linked ${linkedText}. If the password is unknown, use “Forgot password?” on the parent login page.`,
   });
 }

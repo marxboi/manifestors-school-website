@@ -69,6 +69,72 @@
   flex-direction: column;
   gap: 14px;
 }
+.guardian-form h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.guardian-student-picker {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  color: #5f566b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.guardian-student-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #e3deea;
+  border-radius: 7px;
+}
+.guardian-student-options > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 400;
+}
+.student-form-grid .guardian-student-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px;
+  border-radius: 5px;
+  font-weight: 500;
+}
+.guardian-student-option input {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: #70428e;
+}
+.guardian-student-option span {
+  overflow-wrap: anywhere;
+}
+.guardian-student-option small {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: 10px;
+}
+.guardian-student-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guardian-student-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .student-form-grid textarea {
   width: 100%;
   padding: 10px 11px;

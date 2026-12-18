@@ -20,8 +20,20 @@ const ADMISSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9/_\-]{0,39}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const STUDENT_STATUSES = ["active", "inactive", "graduated", "transferred"] as const;
 export type StudentStatusValue = (typeof STUDENT_STATUSES)[number];
+export const STUDENT_DEPARTMENTS = ["Science", "Arts", "Commercial"] as const;
+export type StudentDepartment = (typeof STUDENT_DEPARTMENTS)[number];
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export function isSeniorSecondaryClass(
+  name: string | null | undefined,
+  section: string | null | undefined,
+): boolean {
+  const classLabel = `${section ?? ""} ${name ?? ""}`.replace(/\s+/g, " ");
+  return /(?:\bsenior\s+(?:secondary|high(?:\s+school)?)\b|\b(?:sss?|shs)\s*[1-3]\b|\bgrade\s*(?:10|11|12)\b)/i.test(
+    classLabel,
+  );
+}
 
 export function validateStudent(input: {
   admission_number: string;
@@ -29,6 +41,7 @@ export function validateStudent(input: {
   last_name: string;
   other_names: string;
   class_id: string;
+  department: string;
   date_of_birth: string;
   status: string;
 }): Result<{
@@ -37,6 +50,7 @@ export function validateStudent(input: {
   last_name: string;
   other_names: string | null;
   class_id: string | null;
+  department: StudentDepartment | null;
   date_of_birth: string | null;
   status: StudentStatusValue;
 }> {
@@ -44,6 +58,9 @@ export function validateStudent(input: {
   const first_name = cleanText(input.first_name, 80);
   const last_name = cleanText(input.last_name, 80);
   const other_names = cleanText(input.other_names, 120);
+  const department = cleanText(input.department, 32);
+  const selectedDepartment =
+    STUDENT_DEPARTMENTS.find((item) => item === department) ?? null;
 
   if (!ADMISSION_PATTERN.test(admission_number))
     return { ok: false, error: "Admission number may only contain letters, numbers, / _ and -." };
@@ -57,6 +74,8 @@ export function validateStudent(input: {
   const class_id = input.class_id ? input.class_id.trim() : "";
   if (class_id && !UUID_PATTERN.test(class_id))
     return { ok: false, error: "Select a valid class." };
+  if (department && !selectedDepartment)
+    return { ok: false, error: "Select a valid senior secondary department." };
 
   let date_of_birth: string | null = null;
   if (input.date_of_birth) {
@@ -83,6 +102,7 @@ export function validateStudent(input: {
       last_name,
       other_names: other_names || null,
       class_id: class_id || null,
+      department: selectedDepartment,
       date_of_birth,
       status: input.status as StudentStatusValue,
     },

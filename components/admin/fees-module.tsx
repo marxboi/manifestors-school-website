@@ -17,6 +17,7 @@ import { csvCell, type FieldDef } from "@/lib/validation";
 import { downloadCsv, fetchAll, naira } from "@/lib/format";
 import { appliesToCurrentTerm } from "@/lib/academic-terms";
 import ManualPaymentForm from "./manual-payment-form";
+import ReceiptDownloadButton from "@/components/portal/receipt-download-button";
 
 const structureFields: FieldDef[] = [
   {
@@ -945,6 +946,9 @@ export default function FeesModule({ schoolId }: { schoolId: string }) {
                   },
                   { label: "Reference", render: (r) => r.reference || "—" },
                 ]}
+                rowActions={(row) => (
+                  <ReceiptDownloadButton paymentId={String(row.id)} />
+                )}
               />
             </div>
           ),

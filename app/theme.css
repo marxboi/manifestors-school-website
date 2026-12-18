@@ -159,6 +159,8 @@ html[data-theme="dark"] .student-row-actions button,
 html[data-theme="dark"] .student-form-grid input,
 html[data-theme="dark"] .student-form-grid select,
 html[data-theme="dark"] .student-form-grid textarea,
+html[data-theme="dark"] .guardian-student-options,
+html[data-theme="dark"] .guardian-student-option,
 html[data-theme="dark"] .module-filters input,
 html[data-theme="dark"] .module-filters select,
 html[data-theme="dark"] .score-input,
@@ -289,7 +291,8 @@ html[data-theme="dark"] .module-filter-actions .export-button {
 }
 
 html[data-theme="dark"] .module-filters,
-html[data-theme="dark"] .guardian-form {
+html[data-theme="dark"] .guardian-form,
+html[data-theme="dark"] .guardian-student-picker {
   color: var(--theme-text);
 }
 
