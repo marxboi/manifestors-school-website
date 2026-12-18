@@ -17,7 +17,7 @@ export default function ReceiptDownloadButton({ paymentId }: Props) {
 
     try {
       const response = await fetch(
-        `/api/fees/receipts/${encodeURIComponent(paymentId)}`,
+        `/api/admin/fees/receipts/${encodeURIComponent(paymentId)}`,
         {
           method: "GET",
           credentials: "same-origin",
@@ -42,7 +42,7 @@ export default function ReceiptDownloadButton({ paymentId }: Props) {
       link.click();
       link.remove();
 
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
       window.alert(
         error instanceof Error
@@ -59,9 +59,10 @@ export default function ReceiptDownloadButton({ paymentId }: Props) {
       type="button"
       onClick={downloadReceipt}
       disabled={loading}
+      aria-busy={loading}
       title="Download payment receipt"
       aria-label="Download payment receipt"
-      className="inline-flex items-center justify-center gap-2 rounded-lg border border-purple-200 px-3 py-2 text-sm font-medium text-purple-700 transition hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-60"
+      className="receipt-download-button"
     >
       {loading ? (
         <Loader2 size={15} className="animate-spin" />
