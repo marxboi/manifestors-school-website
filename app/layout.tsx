@@ -21,7 +21,7 @@ export default async function RootLayout({
   const theme = savedTheme === "dark" ? "dark" : "light";
 
   return (
-    <html lang="en-NG" data-theme={theme}>
+    <html lang="en-NG" data-theme={theme} data-scroll-behavior="smooth">
       <body>
         {children}
         <ThemeToggle initialTheme={theme} />
